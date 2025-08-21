@@ -1,0 +1,603 @@
+{% extends 'base.html' %}
+
+{% block title %}Receipt - {{ sale.invoice_no }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom no-print">
+    <h1 class="h2"><i class="fas fa-receipt me-2"></i>Receipt - {{ sale.invoice_no }}</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button onclick="window.print()" class="btn btn-primary">
+                <i class="fas fa-print"></i> Print Receipt
+            </button>
+            <button onclick="downloadPDF()" class="btn btn-outline-secondary">
+                <i class="fas fa-file-pdf"></i> Download PDF
+            </button>
+            <button onclick="emailReceipt()" class="btn btn-outline-info">
+                <i class="fas fa-envelope"></i> Email
+            </button>
+        </div>
+        <div class="btn-group">
+            <a href="{{ url_for('sales.sales_list') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-list"></i> Sales List
+            </a>
+            <a href="{{ url_for('sales.cart') }}" class="btn btn-success">
+                <i class="fas fa-plus"></i> New Sale
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt Content -->
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card" id="receipt-content">
+            <div class="card-body">
+                <!-- Header -->
+                <div class="text-center mb-4">
+                    <h2 class="fw-bold text-primary">Shopkeeper POS</h2>
+                    <p class="mb-1">Professional Point of Sale System</p>
+                    <p class="mb-1">Phone: +977-1-234567</p>
+                    <p class="mb-0">Email: info@shopkeeper.com</p>
+                    <hr class="my-3">
+                </div>
+
+                <!-- Receipt Info -->
+                <div class="row mb-4">
+                    <div class="col-6">
+                        <strong>Invoice No:</strong><br>
+                        {{ sale.invoice_no }}
+                    </div>
+                    <div class="col-6 text-end">
+                        <strong>Date & Time:</strong><br>
+                        {{ sale.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                    </div>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-6">
+                        <strong>Customer:</strong><br>
+                        {{ sale.customer_name or 'Walk-in Customer' }}
+                    </div>
+                    <div class="col-6 text-end">
+                        <strong>Payment Method:</strong><br>
+                        {{ sale.payment_method.title() }}
+                        {% if sale.payment_method == 'online' and sale.online_payment %}
+                        <br><small>{{ sale.online_payment.provider }} - {{ sale.online_payment.reference }}</small>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-6">
+                        <strong>Cashier:</strong><br>
+                        {{ sale.creator.full_name or sale.creator.username if sale.creator else 'System' }}
+                    </div>
+                    {% if sale.status != 'completed' %}
+                    <div class="col-6 text-end">
+                        <strong>Status:</strong><br>
+                        <span class="badge bg-{{ 'success' if sale.status == 'completed' else 'warning' }}">
+                            {{ sale.status.title() }}
+                        </span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <hr>
+
+                <!-- Items -->
+                <div class="mb-4">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Price</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in sale.items %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ item.item.name }}</div>
+                                    <small class="text-muted">{{ item.item.sku }}</small>
+                                    {% if item.tax_rate > 0 %}
+                                    <small class="text-muted">({{ item.tax_rate }}% tax)</small>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">{{ item.qty }}</td>
+                                <td class="text-end">{{ format_currency(item.unit_price) }}</td>
+                                <td class="text-end">{{ format_currency(item.line_total) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <hr>
+
+                <!-- Totals -->
+                <div class="row">
+                    <div class="col-6">
+                        <!-- Left side - QR Code -->
+                        <div class="text-center">
+                            {% if sale.generate_qr_code() %}
+                            <div class="mb-2">
+                                <img src="data:image/png;base64,{{ sale.generate_qr_code() }}" 
+                                     style="width: 120px; height: 120px;" 
+                                     alt="Receipt QR Code">
+                            </div>
+                            <small class="text-muted">Scan for receipt verification</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <!-- Right side - Totals -->
+                        <table class="table table-borderless">
+                            <tr>
+                                <td>Subtotal:</td>
+                                <td class="text-end fw-semibold">{{ format_currency(sale.subtotal) }}</td>
+                            </tr>
+                            {% if sale.tax > 0 %}
+                            <tr>
+                                <td>Tax:</td>
+                                <td class="text-end fw-semibold">{{ format_currency(sale.tax) }}</td>
+                            </tr>
+                            {% endif %}
+                            {% if sale.discount > 0 %}
+                            <tr>
+                                <td>Discount:</td>
+                                <td class="text-end fw-semibold text-danger">-{{ format_currency(sale.discount) }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr class="border-top">
+                                <td><strong>Total:</strong></td>
+                                <td class="text-end"><h5 class="fw-bold">{{ format_currency(sale.total) }}</h5></td>
+                            </tr>
+                            {% if sale.payment_method == 'cash' %}
+                            <tr>
+                                <td>Paid:</td>
+                                <td class="text-end fw-semibold">{{ format_currency(sale.paid_amount) }}</td>
+                            </tr>
+                            <tr>
+                                <td>Change:</td>
+                                <td class="text-end fw-semibold text-success">{{ format_currency(sale.change_due) }}</td>
+                            </tr>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+
+                {% if sale.notes %}
+                <hr>
+                <div class="mb-3">
+                    <strong>Notes:</strong><br>
+                    {{ sale.notes }}
+                </div>
+                {% endif %}
+
+                <hr>
+
+                <!-- Footer -->
+                <div class="text-center">
+                    <p class="mb-2"><strong>Thank you for your business!</strong></p>
+                    <p class="mb-1">Please keep this receipt for your records</p>
+                    <p class="mb-0 small text-muted">
+                        For support: support@shopkeeper.com | +977-1-234567
+                    </p>
+                    
+                    <!-- Return Policy -->
+                    <div class="mt-3 small text-muted">
+                        <strong>Return Policy:</strong> Items can be returned within 7 days with this receipt.
+                        Conditions apply. No returns on perishable goods.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Additional Actions -->
+        <div class="card mt-4 no-print">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-cog me-2"></i>Receipt Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <button class="btn btn-outline-primary w-100" onclick="showCustomerCopy()">
+                            <i class="fas fa-copy me-2"></i>Customer Copy
+                        </button>
+                    </div>
+                    <div class="col-md-6">
+                        <button class="btn btn-outline-secondary w-100" onclick="showMerchantCopy()">
+                            <i class="fas fa-store me-2"></i>Merchant Copy
+                        </button>
+                    </div>
+                    <div class="col-md-6">
+                        <button class="btn btn-outline-info w-100" onclick="sendSMS()">
+                            <i class="fas fa-sms me-2"></i>SMS Receipt
+                        </button>
+                    </div>
+                    <div class="col-md-6">
+                        <button class="btn btn-outline-warning w-100" onclick="shareReceipt()">
+                            <i class="fas fa-share me-2"></i>Share Receipt
+                        </button>
+                    </div>
+                </div>
+
+                {% if current_user.is_manager() %}
+                <hr>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <a href="{{ url_for('sales.sale_detail', sale_id=sale.id) }}" class="btn btn-outline-info w-100">
+                            <i class="fas fa-eye me-2"></i>View Details
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <button class="btn btn-outline-danger w-100" onclick="voidSale()">
+                            <i class="fas fa-times me-2"></i>Void Sale
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Return/Exchange Form -->
+        <div class="card mt-4 no-print" id="return-form" style="display: none;">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-undo me-2"></i>Process Return/Exchange</h6>
+            </div>
+            <div class="card-body">
+                <form id="returnForm">
+                    <div class="mb-3">
+                        <label class="form-label">Return Type</label>
+                        <select class="form-select" id="returnType">
+                            <option value="return">Full Return</option>
+                            <option value="partial">Partial Return</option>
+                            <option value="exchange">Exchange</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reason</label>
+                        <select class="form-select" id="returnReason">
+                            <option value="damaged">Damaged Item</option>
+                            <option value="wrong_item">Wrong Item</option>
+                            <option value="customer_request">Customer Request</option>
+                            <option value="defective">Defective</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" id="returnNotes" rows="3" placeholder="Additional details..."></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-warning">Process Return</button>
+                        <button type="button" class="btn btn-secondary" onclick="hideReturnForm()">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Email Receipt Modal -->
+<div class="modal fade" id="emailModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Email Receipt</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="emailForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" class="form-control" id="emailAddress" 
+                               value="{{ sale.customer.email if sale.customer else '' }}" 
+                               placeholder="customer@example.com" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Subject</label>
+                        <input type="text" class="form-control" id="emailSubject" 
+                               value="Receipt for Invoice {{ sale.invoice_no }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Message</label>
+                        <textarea class="form-control" id="emailMessage" rows="3" 
+                                  placeholder="Thank you for your purchase..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Send Email</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Print receipt
+function printReceipt() {
+    window.print();
+}
+
+// Download as PDF
+function downloadPDF() {
+    // Generate PDF from receipt content
+    const receiptContent = document.getElementById('receipt-content');
+    
+    // Use html2pdf library if available
+    if (typeof html2pdf !== 'undefined') {
+        const options = {
+            margin: 10,
+            filename: 'receipt_{{ sale.invoice_no }}.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        
+        html2pdf().set(options).from(receiptContent).save();
+    } else {
+        // Fallback to server-side PDF generation
+        window.open(`/api/receipt/{{ sale.id }}/pdf`, '_blank');
+    }
+}
+
+// Email receipt
+function emailReceipt() {
+    const modal = new bootstrap.Modal(document.getElementById('emailModal'));
+    modal.show();
+}
+
+// Handle email form submission
+document.getElementById('emailForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const email = document.getElementById('emailAddress').value;
+    const subject = document.getElementById('emailSubject').value;
+    const message = document.getElementById('emailMessage').value;
+    
+    // Show loading
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Sending...';
+    submitBtn.disabled = true;
+    
+    // Send email via API
+    fetch(`/api/receipt/{{ sale.id }}/email`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            email: email,
+            subject: subject,
+            message: message
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Receipt sent successfully!');
+            bootstrap.Modal.getInstance(document.getElementById('emailModal')).hide();
+        } else {
+            alert('Failed to send email: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error sending email');
+    })
+    .finally(() => {
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+    });
+});
+
+// Send SMS receipt
+function sendSMS() {
+    const phone = prompt('Enter customer phone number:');
+    if (phone) {
+        fetch(`/api/receipt/{{ sale.id }}/sms`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ phone: phone })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('SMS sent successfully!');
+            } else {
+                alert('Failed to send SMS: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error sending SMS');
+        });
+    }
+}
+
+// Share receipt
+function shareReceipt() {
+    if (navigator.share) {
+        navigator.share({
+            title: 'Receipt - {{ sale.invoice_no }}',
+            text: 'Receipt for purchase from Shopkeeper POS',
+            url: window.location.href
+        }).catch(console.error);
+    } else {
+        // Fallback - copy to clipboard
+        navigator.clipboard.writeText(window.location.href).then(() => {
+            alert('Receipt link copied to clipboard!');
+        });
+    }
+}
+
+// Show customer copy
+function showCustomerCopy() {
+    // Add "CUSTOMER COPY" header and print
+    const originalTitle = document.querySelector('.card h2').textContent;
+    document.querySelector('.card h2').textContent = originalTitle + ' - CUSTOMER COPY';
+    window.print();
+    document.querySelector('.card h2').textContent = originalTitle;
+}
+
+// Show merchant copy  
+function showMerchantCopy() {
+    // Add "MERCHANT COPY" header and print
+    const originalTitle = document.querySelector('.card h2').textContent;
+    document.querySelector('.card h2').textContent = originalTitle + ' - MERCHANT COPY';
+    window.print();
+    document.querySelector('.card h2').textContent = originalTitle;
+}
+
+// Void sale
+function voidSale() {
+    if (confirm('Are you sure you want to void this sale? This action cannot be undone.')) {
+        fetch(`/sales/{{ sale.id }}/void`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                alert('Sale voided successfully');
+                location.reload();
+            } else {
+                alert('Failed to void sale');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error voiding sale');
+        });
+    }
+}
+
+// Show return form
+function showReturnForm() {
+    document.getElementById('return-form').style.display = 'block';
+}
+
+// Hide return form
+function hideReturnForm() {
+    document.getElementById('return-form').style.display = 'none';
+}
+
+// Handle return form
+document.getElementById('returnForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const returnType = document.getElementById('returnType').value;
+    const reason = document.getElementById('returnReason').value;
+    const notes = document.getElementById('returnNotes').value;
+    
+    // Process return via API
+    fetch(`/api/returns/create`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            sale_id: {{ sale.id }},
+            return_type: returnType,
+            reason: reason,
+            notes: notes
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Return processed successfully');
+            hideReturnForm();
+            location.reload();
+        } else {
+            alert('Failed to process return: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error processing return');
+    });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    // Ctrl+P - Print
+    if (e.ctrlKey && e.key === 'p') {
+        e.preventDefault();
+        window.print();
+    }
+    
+    // Ctrl+D - Download PDF
+    if (e.ctrlKey && e.key === 'd') {
+        e.preventDefault();
+        downloadPDF();
+    }
+    
+    // Ctrl+E - Email
+    if (e.ctrlKey && e.key === 'e') {
+        e.preventDefault();
+        emailReceipt();
+    }
+});
+
+// Auto-focus email field when modal opens
+document.getElementById('emailModal').addEventListener('shown.bs.modal', function() {
+    document.getElementById('emailAddress').focus();
+});
+</script>
+
+<!-- Print Styles -->
+<style media="print">
+@media print {
+    .no-print {
+        display: none !important;
+    }
+    
+    body {
+        background: white !important;
+        color: black !important;
+    }
+    
+    .card {
+        border: none !important;
+        box-shadow: none !important;
+    }
+    
+    .btn, .alert {
+        display: none !important;
+    }
+    
+    /* Receipt specific styles */
+    .receipt-content {
+        max-width: 80mm;
+        font-size: 12px;
+    }
+    
+    table {
+        width: 100% !important;
+    }
+    
+    .text-muted {
+        color: #666 !important;
+    }
+    
+    /* QR Code sizing for print */
+    img[alt="Receipt QR Code"] {
+        width: 60px !important;
+        height: 60px !important;
+    }
+}
+</style>
+{% endblock %}

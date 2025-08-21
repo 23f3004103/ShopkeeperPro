@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Customer - {{ customer.name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+	<h1>{{ customer.name }}</h1>
+	<div>
+		<a class="btn btn-secondary" href="{{ url_for('customers.edit_customer', customer_id=customer.id) }}">Edit</a>
+		<a class="btn btn-outline-primary" href="{{ url_for('customers.list_customers') }}">Back</a>
+	</div>
+</div>
+
+<div class="row">
+	<div class="col-md-4">
+		<div class="card mb-3">
+			<div class="card-body">
+				<p><strong>Email:</strong> {{ customer.email or '-' }}</p>
+				<p><strong>Phone:</strong> {{ customer.phone or '-' }}</p>
+				<p><strong>City:</strong> {{ customer.city or '-' }}</p>
+				<p><strong>Credit limit:</strong> Rs {{ '%.2f'|format(customer.credit_limit or 0) }}</p>
+				{% if credit_account %}
+				<p><strong>Outstanding:</strong> Rs {{ '%.2f'|format(credit_account.outstanding) }}</p>
+				<a class="btn btn-sm btn-primary" href="{{ url_for('payments.account_detail', account_id=credit_account.id) }}">Open Credit Account</a>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+	<div class="col-md-8">
+		<h5>Recent Purchases</h5>
+		<div class="table-responsive">
+			<table class="table table-sm">
+				<thead>
+					<tr><th>Invoice</th><th>Date</th><th class="text-end">Total</th></tr>
+				</thead>
+				<tbody>
+					{% for s in sales.items %}
+					<tr>
+						<td><a href="{{ url_for('sales.sale_detail', sale_id=s.id) }}">{{ s.invoice_no }}</a></td>
+						<td>{{ s.created_at.strftime('%Y-%m-%d') }}</td>
+						<td class="text-end">Rs {{ '%.2f'|format(s.total) }}</td>
+					</tr>
+					{% else %}
+					<tr><td colspan="3">No recent purchases.</td></tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</div>
+
+{% endblock %}

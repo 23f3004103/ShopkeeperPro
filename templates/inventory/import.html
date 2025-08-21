@@ -1,0 +1,293 @@
+{% extends 'base.html' %}
+
+{% block title %}Import Items - Inventory{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="fas fa-file-upload me-2"></i>Import Items</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{{ url_for('inventory.list_items') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Inventory
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Upload CSV File</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-4">
+                        <label for="{{ form.file.id }}" class="form-label">Choose CSV File</label>
+                        <div class="input-group">
+                            {{ form.file(class="form-control", accept=".csv") }}
+                            <label class="input-group-text" for="{{ form.file.id }}">
+                                <i class="fas fa-upload"></i>
+                            </label>
+                        </div>
+                        {% if form.file.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.file.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            Upload a CSV file with your inventory data. Maximum file size: 16MB
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-info-circle me-2"></i>Import Notes:</h6>
+                        <ul class="mb-0">
+                            <li>Items with existing SKUs will be updated</li>
+                            <li>New items will be created automatically</li>
+                            <li>Stock movements will be recorded for new stock quantities</li>
+                            <li>Invalid rows will be skipped with error reporting</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        {{ form.submit(class="btn btn-primary") }}
+                        <a href="{{ url_for('inventory.export_items') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-download"></i> Download Template
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- File Preview Area -->
+        <div class="card mt-4" id="previewCard" style="display: none;">
+            <div class="card-header">
+                <h5 class="card-title mb-0">File Preview</h5>
+            </div>
+            <div class="card-body">
+                <div id="previewContent">
+                    <!-- CSV preview will be inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <!-- CSV Format Guide -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-table me-2"></i>CSV Format</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">Your CSV file should have the following columns:</p>
+                
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Column</th>
+                                <th>Required</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>sku</code></td><td><span class="badge bg-danger">Yes</span></td></tr>
+                            <tr><td><code>name</code></td><td><span class="badge bg-danger">Yes</span></td></tr>
+                            <tr><td><code>description</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>category</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>unit</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>cost_price</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>sale_price</code></td><td><span class="badge bg-warning">Recommended</span></td></tr>
+                            <tr><td><code>tax_rate</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>stock_qty</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>min_qty</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>max_qty</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>reorder_point</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>expiry_date</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>supplier</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>barcode</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>location</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                            <tr><td><code>notes</code></td><td><span class="badge bg-secondary">No</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sample Data -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-lightbulb me-2"></i>Sample Data</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted">Example CSV format:</p>
+                <pre class="small bg-light p-2 rounded"><code>sku,name,category,unit,cost_price,sale_price
+BEV001,Coca Cola 330ml,Beverages,can,0.20,0.60
+SNK010,Lays Chips 50g,Snacks,pcs,0.30,0.90</code></pre>
+            </div>
+        </div>
+
+        <!-- Data Formats -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Important Notes</h6>
+            </div>
+            <div class="card-body">
+                <ul class="small mb-0">
+                    <li><strong>Dates:</strong> Use YYYY-MM-DD format</li>
+                    <li><strong>Numbers:</strong> Use decimal point (not comma)</li>
+                    <li><strong>Text:</strong> Use quotes if contains commas</li>
+                    <li><strong>Encoding:</strong> Save as UTF-8 encoding</li>
+                    <li><strong>Line Endings:</strong> Unix/Windows compatible</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('file');
+    const previewCard = document.getElementById('previewCard');
+    const previewContent = document.getElementById('previewContent');
+    
+    fileInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file && file.type === 'text/csv') {
+            previewCSV(file);
+        } else {
+            previewCard.style.display = 'none';
+        }
+    });
+    
+    function previewCSV(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const csv = e.target.result;
+            const lines = csv.split('\n').slice(0, 6); // Show first 5 rows + header
+            
+            if (lines.length < 2) {
+                previewContent.innerHTML = '<p class="text-danger">Invalid CSV format</p>';
+                return;
+            }
+            
+            const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+            const rows = lines.slice(1).filter(line => line.trim());
+            
+            let tableHTML = '<div class="table-responsive"><table class="table table-sm table-bordered">';
+            
+            // Headers
+            tableHTML += '<thead class="table-light"><tr>';
+            headers.forEach(header => {
+                tableHTML += `<th>${header}</th>`;
+            });
+            tableHTML += '</tr></thead><tbody>';
+            
+            // Data rows
+            rows.forEach((row, index) => {
+                if (row.trim()) {
+                    const cells = row.split(',').map(cell => cell.trim().replace(/"/g, ''));
+                    tableHTML += '<tr>';
+                    cells.forEach(cell => {
+                        tableHTML += `<td>${cell || '-'}</td>`;
+                    });
+                    tableHTML += '</tr>';
+                }
+            });
+            
+            tableHTML += '</tbody></table></div>';
+            
+            if (rows.length < lines.length - 1) {
+                tableHTML += '<p class="text-muted small">... and more rows</p>';
+            }
+            
+            previewContent.innerHTML = tableHTML;
+            previewCard.style.display = 'block';
+        };
+        
+        reader.readAsText(file);
+    }
+    
+    // Form submission with progress
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(e) {
+        const submitBtn = form.querySelector('input[type="submit"]');
+        const fileInput = form.querySelector('input[type="file"]');
+        
+        if (!fileInput.files.length) {
+            e.preventDefault();
+            alert('Please select a CSV file to import.');
+            return;
+        }
+        
+        // Show progress
+        submitBtn.disabled = true;
+        submitBtn.value = 'Importing...';
+        
+        // Show loading overlay
+        const loadingOverlay = document.createElement('div');
+        loadingOverlay.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center';
+        loadingOverlay.style.cssText = 'background: rgba(255,255,255,0.8); z-index: 9999;';
+        loadingOverlay.innerHTML = `
+            <div class="card">
+                <div class="card-body text-center">
+                    <div class="spinner-border text-primary mb-3" role="status"></div>
+                    <h5>Importing Items...</h5>
+                    <p class="text-muted">Please wait while we process your CSV file.</p>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(loadingOverlay);
+    });
+    
+    // Drag and drop functionality
+    const dropZone = document.querySelector('.card-body');
+    
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+        document.body.addEventListener(eventName, preventDefaults, false);
+    });
+    
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, highlight, false);
+    });
+    
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, unhighlight, false);
+    });
+    
+    dropZone.addEventListener('drop', handleDrop, false);
+    
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    
+    function highlight(e) {
+        dropZone.classList.add('bg-light', 'border-primary');
+    }
+    
+    function unhighlight(e) {
+        dropZone.classList.remove('bg-light', 'border-primary');
+    }
+    
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        
+        if (files.length > 0) {
+            const file = files[0];
+            if (file.type === 'text/csv' || file.name.toLowerCase().endsWith('.csv')) {
+                fileInput.files = files;
+                previewCSV(file);
+            } else {
+                alert('Please drop a CSV file only.');
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

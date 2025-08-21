@@ -1,0 +1,266 @@
+<div class="sidebar-sticky pt-3">
+    <ul class="nav flex-column">
+        <!-- Main Navigation -->
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'reports.dashboard' }}" href="{{ url_for('reports.dashboard') }}">
+                <i class="fas fa-tachometer-alt"></i>
+                Dashboard
+            </a>
+        </li>
+        
+        <!-- Sales Section -->
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>Sales</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'sales.cart' }}" href="{{ url_for('sales.cart') }}">
+                <i class="fas fa-shopping-cart"></i>
+                New Sale
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'sales.quick_sell' }}" href="{{ url_for('sales.quick_sell') }}">
+                <i class="fas fa-bolt"></i>
+                Quick Sale
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'sales.sales_list' }}" href="{{ url_for('sales.sales_list') }}">
+                <i class="fas fa-receipt"></i>
+                Sales History
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'sales.today_summary' }}" href="{{ url_for('sales.today_summary') }}">
+                <i class="fas fa-calendar-day"></i>
+                Today's Summary
+            </a>
+        </li>
+
+        <!-- Inventory Section -->
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>Inventory</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'inventory.list_items' }}" href="{{ url_for('inventory.list_items') }}">
+                <i class="fas fa-boxes"></i>
+                All Items
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'inventory.create_item' }}" href="{{ url_for('inventory.create_item') }}">
+                <i class="fas fa-plus"></i>
+                Add Item
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'inventory.low_stock' }}" href="{{ url_for('inventory.low_stock') }}">
+                <i class="fas fa-exclamation-triangle text-warning"></i>
+                Low Stock
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'inventory.categories' }}" href="{{ url_for('inventory.categories') }}">
+                <i class="fas fa-tags"></i>
+                Categories
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'inventory.import_items' }}" href="{{ url_for('inventory.import_items') }}">
+                <i class="fas fa-file-upload"></i>
+                Import Items
+            </a>
+        </li>
+
+        <!-- Customers & Suppliers -->
+        {% if current_user.is_manager() %}
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>People</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint and 'customers' in request.endpoint }}" href="{{ url_for('customers.list_customers') }}">
+                <i class="fas fa-users"></i>
+                Customers
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint and 'suppliers' in request.endpoint }}" href="{{ url_for('suppliers.list_suppliers') }}">
+                <i class="fas fa-truck"></i>
+                Suppliers
+            </a>
+        </li>
+        {% endif %}
+
+        <!-- Payments -->
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>Payments</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'payments.credit_accounts' }}" href="{{ url_for('payments.credit_accounts') }}">
+                <i class="fas fa-credit-card"></i>
+                Credit Accounts
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'payments.overdue_report' }}" href="{{ url_for('payments.overdue_report') }}">
+                <i class="fas fa-clock text-danger"></i>
+                Overdue Report
+            </a>
+        </li>
+
+        <!-- Reports -->
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>Reports</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'reports.analytics' }}" href="{{ url_for('reports.analytics') }}">
+                <i class="fas fa-chart-line"></i>
+                Analytics
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'reports.export_page' }}" href="{{ url_for('reports.export_page') }}">
+                <i class="fas fa-download"></i>
+                Export Data
+            </a>
+        </li>
+        {% if current_user.can_edit_cost() %}
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'reports.profit_loss' }}" href="{{ url_for('reports.profit_loss') }}">
+                <i class="fas fa-chart-pie"></i>
+                Profit & Loss
+            </a>
+        </li>
+        {% endif %}
+
+        <!-- Alerts -->
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>Alerts</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'alerts.alerts_page' }}" href="{{ url_for('alerts.alerts_page') }}">
+                <i class="fas fa-bell"></i>
+                View Alerts
+                <span id="sidebar-alert-count" class="badge bg-danger ms-2" style="display: none;"></span>
+            </a>
+        </li>
+        {% if current_user.is_manager() %}
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'alerts.create_manual_alert' }}" href="{{ url_for('alerts.create_manual_alert') }}">
+                <i class="fas fa-plus"></i>
+                Create Alert
+            </a>
+        </li>
+        {% endif %}
+
+        <!-- Settings (Admin only) -->
+        {% if current_user.is_owner() %}
+        <li class="nav-item">
+            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                <span>Admin</span>
+            </h6>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint and 'settings' in request.endpoint }}" href="{{ url_for('settings.settings_home') }}">
+                <i class="fas fa-cog"></i>
+                Settings
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'settings.users_list' }}" href="{{ url_for('settings.users_list') }}">
+                <i class="fas fa-users-cog"></i>
+                Users
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'settings.backup_restore' }}" href="{{ url_for('settings.backup_restore') }}">
+                <i class="fas fa-database"></i>
+                Backup
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'settings.audit_logs' }}" href="{{ url_for('settings.audit_logs') }}">
+                <i class="fas fa-history"></i>
+                Audit Logs
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+
+    <!-- Sidebar Footer -->
+    <div class="sidebar-footer mt-4 pt-3 border-top">
+        <div class="px-3">
+            <small class="text-muted d-block">
+                <i class="fas fa-user me-1"></i>
+                {{ current_user.full_name or current_user.username }}
+            </small>
+            <small class="text-muted">
+                {{ current_user.role.title() }}
+            </small>
+        </div>
+    </div>
+</div>
+
+<style>
+.sidebar-heading {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.sidebar .nav-link {
+    font-weight: 500;
+}
+
+.sidebar .nav-link.active {
+    background-color: var(--bs-primary);
+    color: white;
+}
+
+.sidebar .nav-link.active i {
+    color: white;
+}
+
+.sidebar-footer {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: var(--bg-primary);
+    padding: 1rem;
+}
+
+@media (max-width: 767.98px) {
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1000;
+        height: 100vh;
+        padding-top: 56px;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+    }
+    
+    .sidebar.show {
+        transform: translateX(0);
+    }
+    
+    .sidebar-footer {
+        position: static;
+        margin-top: 2rem;
+    }
+}
+</style>

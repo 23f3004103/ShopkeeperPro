@@ -1,0 +1,629 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ item.name }} - Item Details{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-box me-2"></i>{{ item.name }}
+        <span class="badge bg-primary ms-2">{{ item.sku }}</span>
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{{ url_for('inventory.edit_item', item_id=item.id) }}" class="btn btn-primary">
+                <i class="fas fa-edit"></i> Edit Item
+            </a>
+            <button class="btn btn-outline-success" onclick="addToCart('{{ item.sku }}', '{{ item.name }}')">
+                <i class="fas fa-cart-plus"></i> Add to Cart
+            </button>
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#" onclick="printLabel()">
+                        <i class="fas fa-print me-2"></i>Print Label
+                    </a></li>
+                    <li><a class="dropdown-item" href="#" onclick="generateReport()">
+                        <i class="fas fa-chart-line me-2"></i>Item Report
+                    </a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="#" onclick="duplicateItem()">
+                        <i class="fas fa-copy me-2"></i>Duplicate Item
+                    </a></li>
+                </ul>
+            </div>
+        </div>
+        <a href="{{ url_for('inventory.list_items') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Inventory
+        </a>
+    </div>
+</div>
+
+<!-- Status Alerts -->
+<div class="row mb-4">
+    {% if item.stock_qty <= 0 %}
+    <div class="col-12">
+        <div class="alert alert-danger">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <strong>Out of Stock:</strong> This item is currently out of stock and unavailable for sale.
+        </div>
+    </div>
+    {% elif item.is_low_stock %}
+    <div class="col-12">
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <strong>Low Stock:</strong> Current stock ({{ item.stock_qty }}) is at or below minimum level ({{ item.min_qty }}).
+        </div>
+    </div>
+    {% endif %}
+    
+    {% if item.is_expired %}
+    <div class="col-12">
+        <div class="alert alert-danger">
+            <i class="fas fa-calendar-times me-2"></i>
+            <strong>Expired:</strong> This item expired on {{ item.expiry_date.strftime('%Y-%m-%d') }}.
+        </div>
+    </div>
+    {% elif item.days_until_expiry and item.days_until_expiry <= 7 %}
+    <div class="col-12">
+        <div class="alert alert-warning">
+            <i class="fas fa-clock me-2"></i>
+            <strong>Expiring Soon:</strong> This item expires in {{ item.days_until_expiry }} day(s) on {{ item.expiry_date.strftime('%Y-%m-%d') }}.
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Main Content -->
+<div class="row">
+    <div class="col-md-8">
+        <!-- Basic Information -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-info-circle me-2"></i>Item Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr>
+                                <td><strong>SKU:</strong></td>
+                                <td>{{ item.sku }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Name:</strong></td>
+                                <td>{{ item.name }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Category:</strong></td>
+                                <td>
+                                    {% if item.category %}
+                                        <span class="badge bg-light text-dark">{{ item.category }}</span>
+                                    {% else %}
+                                        <span class="text-muted">Uncategorized</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Unit:</strong></td>
+                                <td>{{ item.unit }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Supplier:</strong></td>
+                                <td>
+                                    {% if item.supplier %}
+                                        {{ item.supplier }}
+                                    {% else %}
+                                        <span class="text-muted">Not specified</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr>
+                                <td><strong>Barcode:</strong></td>
+                                <td>{{ item.barcode or 'Not set' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Location:</strong></td>
+                                <td>{{ item.location or 'Not specified' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Created:</strong></td>
+                                <td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Last Updated:</strong></td>
+                                <td>{{ item.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Expiry Date:</strong></td>
+                                <td>
+                                    {% if item.expiry_date %}
+                                        {{ item.expiry_date.strftime('%Y-%m-%d') }}
+                                        {% if item.is_expired %}
+                                            <span class="badge bg-danger ms-2">Expired</span>
+                                        {% elif item.days_until_expiry and item.days_until_expiry <= 30 %}
+                                            <span class="badge bg-warning ms-2">{{ item.days_until_expiry }} days</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="text-muted">No expiry</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                {% if item.description %}
+                <div class="mt-3">
+                    <h6>Description</h6>
+                    <p class="text-muted">{{ item.description }}</p>
+                </div>
+                {% endif %}
+                
+                {% if item.notes %}
+                <div class="mt-3">
+                    <h6>Notes</h6>
+                    <p class="text-muted">{{ item.notes }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Pricing Information -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-dollar-sign me-2"></i>Pricing & Profitability</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    {% if can_edit_cost %}
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h6 class="text-muted">Cost Price</h6>
+                            <h4 class="text-primary">{{ format_currency(item.cost_price) }}</h4>
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h6 class="text-muted">Sale Price</h6>
+                            <h4 class="text-success">{{ format_currency(item.sale_price) }}</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h6 class="text-muted">Tax Rate</h6>
+                            <h4 class="text-info">{{ item.tax_rate }}%</h4>
+                        </div>
+                    </div>
+                    {% if can_edit_cost and item.cost_price and item.sale_price %}
+                    <div class="col-md-3">
+                        <div class="border rounded p-3">
+                            <h6 class="text-muted">Profit Margin</h6>
+                            {% set margin = ((item.sale_price - item.cost_price) / item.sale_price * 100) if item.sale_price > 0 else 0 %}
+                            <h4 class="text-{% if margin > 30 %}success{% elif margin > 10 %}warning{% else %}danger{% endif %}">
+                                {{ "%.1f"|format(margin) }}%
+                            </h4>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                {% if can_edit_cost and item.cost_price and item.sale_price %}
+                <div class="row mt-3">
+                    <div class="col-md-12">
+                        <div class="bg-light p-3 rounded">
+                            <div class="row text-center">
+                                <div class="col-md-4">
+                                    <div class="text-muted small">Profit per Unit</div>
+                                    <div class="fw-bold">{{ format_currency(item.sale_price - item.cost_price) }}</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-muted small">Stock Value (Cost)</div>
+                                    <div class="fw-bold">{{ format_currency(item.stock_qty * item.cost_price) }}</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-muted small">Stock Value (Sale)</div>
+                                    <div class="fw-bold">{{ format_currency(item.stock_qty * item.sale_price) }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Stock Movements History -->
+        <div class="card mb-4" id="movements">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0"><i class="fas fa-history me-2"></i>Stock Movement History</h5>
+                <button class="btn btn-sm btn-outline-primary" onclick="showStockAdjustment()">
+                    <i class="fas fa-plus"></i> Add Movement
+                </button>
+            </div>
+            <div class="card-body">
+                {% if movements %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>Reason</th>
+                                <th>Reference</th>
+                                <th>User</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movement in movements %}
+                            <tr>
+                                <td>{{ movement.at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <span class="badge bg-{% if movement.type == 'sale' %}danger{% elif movement.type == 'purchase' %}success{% elif movement.type == 'adjustment' %}warning{% else %}secondary{% endif %}">
+                                        {{ movement.type.title() }}
+                                    </span>
+                                </td>
+                                <td class="{% if movement.qty_change > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {% if movement.qty_change > 0 %}+{% endif %}{{ movement.qty_change }}
+                                </td>
+                                <td>{{ movement.reason or 'No reason provided' }}</td>
+                                <td>{{ movement.reference_no or '-' }}</td>
+                                <td>{{ movement.user.username if movement.user else 'System' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                    <h6 class="text-muted">No stock movements recorded</h6>
+                    <p class="text-muted">Stock movement history will appear here once transactions occur.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Sales History -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-receipt me-2"></i>Recent Sales</h5>
+            </div>
+            <div class="card-body">
+                {% if sale_items %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Invoice</th>
+                                <th>Customer</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale_item in sale_items %}
+                            <tr>
+                                <td>{{ sale_item.sale.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>
+                                    <a href="{{ url_for('sales.sale_detail', sale_id=sale_item.sale.id) }}">
+                                        {{ sale_item.sale.invoice_no }}
+                                    </a>
+                                </td>
+                                <td>{{ sale_item.sale.customer_name or 'Walk-in' }}</td>
+                                <td>{{ sale_item.qty }}</td>
+                                <td>{{ format_currency(sale_item.unit_price) }}</td>
+                                <td>{{ format_currency(sale_item.line_total) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                    <h6 class="text-muted">No sales recorded</h6>
+                    <p class="text-muted">Sales history for this item will appear here.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-md-4">
+        <!-- Stock Status -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-boxes me-2"></i>Stock Status</h6>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <h2 class="text-primary">{{ item.stock_qty }}</h2>
+                    <p class="text-muted mb-0">{{ item.unit }} in stock</p>
+                </div>
+                
+                <div class="progress mb-3" style="height: 20px;">
+                    {% set stock_percentage = (item.stock_qty / item.max_qty * 100) if item.max_qty else (100 if item.stock_qty > item.min_qty else 25) %}
+                    <div class="progress-bar bg-{% if item.stock_qty <= 0 %}danger{% elif item.is_low_stock %}warning{% else %}success{% endif %}" 
+                         style="width: {{ stock_percentage }}%">
+                    </div>
+                </div>
+                
+                <div class="row g-2 text-center">
+                    <div class="col-6">
+                        <div class="border rounded p-2">
+                            <div class="text-muted small">Minimum</div>
+                            <div class="fw-bold">{{ item.min_qty }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-2">
+                            <div class="text-muted small">Maximum</div>
+                            <div class="fw-bold">{{ item.max_qty or 'Not set' }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- QR Code -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-qrcode me-2"></i>QR Code</h6>
+            </div>
+            <div class="card-body text-center">
+                {% if item.generate_qr_code() %}
+                    <img src="data:image/png;base64,{{ item.generate_qr_code() }}" class="img-fluid mb-3" style="max-width: 200px;">
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-primary btn-sm" onclick="printQR()">
+                            <i class="fas fa-print"></i> Print QR Code
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="downloadQR()">
+                            <i class="fas fa-download"></i> Download QR
+                        </button>
+                    </div>
+                {% else %}
+                    <div class="text-muted">QR code generation failed</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0"><i class="fas fa-bolt me-2"></i>Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success btn-sm" onclick="addToCart('{{ item.sku }}', '{{ item.name }}')">
+                        <i class="fas fa-cart-plus"></i> Add to Sale
+                    </button>
+                    <button class="btn btn-warning btn-sm" onclick="showStockAdjustment()">
+                        <i class="fas fa-edit"></i> Adjust Stock
+                    </button>
+                    <a href="{{ url_for('inventory.edit_item', item_id=item.id) }}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-edit"></i> Edit Item
+                    </a>
+                    <button class="btn btn-info btn-sm" onclick="generateReport()">
+                        <i class="fas fa-chart-bar"></i> View Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Adjustment Modal -->
+<div class="modal fade" id="stockAdjustmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Stock Adjustment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="stockAdjustmentForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Current Stock</label>
+                        <input type="text" class="form-control" value="{{ item.stock_qty }} {{ item.unit }}" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Adjustment Type</label>
+                        <select class="form-select" id="adjustmentType" required>
+                            <option value="">Select Type</option>
+                            <option value="adjustment">Manual Adjustment</option>
+                            <option value="purchase">Stock Purchase</option>
+                            <option value="return">Customer Return</option>
+                            <option value="damage">Damage/Loss</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity Change</label>
+                        <input type="number" class="form-control" id="adjustmentQty" step="1" required>
+                        <div class="form-text">Use positive numbers to add stock, negative to reduce</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reason</label>
+                        <input type="text" class="form-control" id="adjustmentReason" placeholder="Reason for adjustment" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reference No. (Optional)</label>
+                        <input type="text" class="form-control" id="adjustmentRef" placeholder="Invoice, PO number, etc.">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Apply Adjustment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Stock adjustment modal
+function showStockAdjustment() {
+    new bootstrap.Modal(document.getElementById('stockAdjustmentModal')).show();
+}
+
+// Handle stock adjustment form
+document.getElementById('stockAdjustmentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const adjustment = parseFloat(document.getElementById('adjustmentQty').value);
+    const reason = document.getElementById('adjustmentReason').value;
+    const type = document.getElementById('adjustmentType').value;
+    const reference = document.getElementById('adjustmentRef').value;
+    
+    fetch(`/inventory/stock-adjustment/{{ item.id }}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            adjustment: adjustment,
+            reason: reason,
+            type: type,
+            reference: reference
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while adjusting stock.');
+    });
+});
+
+// Add to cart function
+function addToCart(sku, name) {
+    let cartItems = JSON.parse(sessionStorage.getItem('cartItems') || '[]');
+    const existingItem = cartItems.find(item => item.sku === sku);
+    
+    if (existingItem) {
+        existingItem.qty += 1;
+    } else {
+        cartItems.push({ sku: sku, name: name, qty: 1 });
+    }
+    
+    sessionStorage.setItem('cartItems', JSON.stringify(cartItems));
+    
+    if (window.ShopApp && window.ShopApp.showNotification) {
+        window.ShopApp.showNotification(`${name} added to cart`, 'success');
+    }
+    
+    window.location.href = '/sales/cart';
+}
+
+// QR Code functions
+function printQR() {
+    const qrImg = document.querySelector('img[src*="qrcode"]');
+    if (qrImg) {
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+            <html>
+                <head>
+                    <title>QR Code - {{ item.name }}</title>
+                    <style>
+                        body { text-align: center; font-family: Arial, sans-serif; padding: 20px; }
+                        img { max-width: 300px; }
+                        .item-info { margin: 20px 0; }
+                    </style>
+                </head>
+                <body>
+                    <div class="item-info">
+                        <h2>{{ item.name }}</h2>
+                        <p><strong>SKU:</strong> {{ item.sku }}</p>
+                        <p><strong>Price:</strong> {{ format_currency(item.sale_price) }}</p>
+                    </div>
+                    <img src="${qrImg.src}" />
+                    <script>
+                        window.onload = function() {
+                            window.print();
+                            window.close();
+                        }
+                    </script>
+                </body>
+            </html>
+        `);
+    }
+}
+
+function downloadQR() {
+    const qrImg = document.querySelector('img[src*="qrcode"]');
+    if (qrImg) {
+        const link = document.createElement('a');
+        link.download = 'qr_{{ item.sku }}.png';
+        link.href = qrImg.src;
+        link.click();
+    }
+}
+
+// Generate item report
+function generateReport() {
+    window.open(`/reports/item-report/{{ item.id }}`, '_blank');
+}
+
+// Print item label
+function printLabel() {
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+        <html>
+            <head>
+                <title>Item Label - {{ item.name }}</title>
+                <style>
+                    body { font-family: Arial, sans-serif; margin: 0; padding: 10px; }
+                    .label { border: 2px solid #000; padding: 10px; width: 4in; height: 2in; }
+                    .name { font-size: 16px; font-weight: bold; margin-bottom: 5px; }
+                    .sku { font-size: 12px; margin-bottom: 5px; }
+                    .price { font-size: 18px; font-weight: bold; }
+                </style>
+            </head>
+            <body>
+                <div class="label">
+                    <div class="name">{{ item.name }}</div>
+                    <div class="sku">SKU: {{ item.sku }}</div>
+                    <div class="price">{{ format_currency(item.sale_price) }}</div>
+                </div>
+                <script>
+                    window.onload = function() {
+                        window.print();
+                        window.close();
+                    }
+                </script>
+            </body>
+        </html>
+    `);
+}
+
+// Duplicate item
+function duplicateItem() {
+    if (confirm('Create a duplicate of this item?')) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/inventory/duplicate/{{ item.id }}';
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+</script>
+{% endblock %}

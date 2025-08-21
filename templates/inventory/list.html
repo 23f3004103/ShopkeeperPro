@@ -1,0 +1,493 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventory - Shopkeeper{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="fas fa-boxes me-2"></i>Inventory Management</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{{ url_for('inventory.create_item') }}" class="btn btn-success">
+                <i class="fas fa-plus"></i> New Item
+            </a>
+            <a href="{{ url_for('inventory.import_items') }}" class="btn btn-secondary">
+                <i class="fas fa-file-upload"></i> Import CSV
+            </a>
+            <a href="{{ url_for('inventory.export_items') }}" class="btn btn-outline-primary">
+                <i class="fas fa-download"></i> Export
+            </a>
+        </div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-outline-secondary" id="select_items">
+                <i class="fas fa-check-square"></i> Select
+            </button>
+            <button type="button" class="btn btn-danger" id="delete_selected" disabled>
+                <i class="fas fa-trash"></i> Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control" name="q" placeholder="Search by name, SKU..." 
+                       value="{{ current_filters.q }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Category</label>
+                <select class="form-select" name="category">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category }}" {{ 'selected' if current_filters.category == category }}>
+                        {{ category }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Supplier</label>
+                <select class="form-select" name="supplier">
+                    <option value="">All Suppliers</option>
+                    {% for supplier in suppliers %}
+                    <option value="{{ supplier }}" {{ 'selected' if current_filters.supplier == supplier }}>
+                        {{ supplier }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Stock Status</label>
+                <select class="form-select" name="stock">
+                    <option value="">All Items</option>
+                    <option value="low" {{ 'selected' if current_filters.stock == 'low' }}>Low Stock</option>
+                    <option value="out" {{ 'selected' if current_filters.stock == 'out' }}>Out of Stock</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Expiry</label>
+                <select class="form-select" name="expiry">
+                    <option value="">All Items</option>
+                    <option value="expired" {{ 'selected' if current_filters.expiry == 'expired' }}>Expired</option>
+                    <option value="expiring" {{ 'selected' if current_filters.expiry == 'expiring' }}>Expiring Soon</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Inventory Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-primary">
+            <div class="card-body text-center">
+                <i class="fas fa-boxes fa-2x text-primary mb-2"></i>
+                <h4>{{ items.total }}</h4>
+                <small class="text-muted">Total Items</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-warning">
+            <div class="card-body text-center">
+                <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2"></i>
+                <h4 id="low-stock-count">-</h4>
+                <small class="text-muted">Low Stock</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-danger">
+            <div class="card-body text-center">
+                <i class="fas fa-times-circle fa-2x text-danger mb-2"></i>
+                <h4 id="out-stock-count">-</h4>
+                <small class="text-muted">Out of Stock</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-success">
+            <div class="card-body text-center">
+                <i class="fas fa-dollar-sign fa-2x text-success mb-2"></i>
+                <h4 id="inventory-value">-</h4>
+                <small class="text-muted">Total Value</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Items Table -->
+<div class="card">
+    <div class="card-body">
+        {% if items.items %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 40px;">
+                            <input type="checkbox" id="toggle_all" class="form-check-input">
+                        </th>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Stock</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items.items %}
+                    <tr class="{{ 'table-warning' if item.is_low_stock else '' }} {{ 'table-danger' if item.stock_qty <= 0 else '' }}">
+                        <td>
+                            <input type="checkbox" name="item_select" value="{{ item.id }}" class="form-check-input item-checkbox">
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="me-3">
+                                    {% if item.generate_qr_code() %}
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" 
+                                            data-bs-toggle="modal" data-bs-target="#qrModal" 
+                                            data-qr="{{ item.generate_qr_code() }}" 
+                                            data-item="{{ item.name }}">
+                                        <i class="fas fa-qrcode"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ item.name }}</div>
+                                    <small class="text-muted">
+                                        SKU: {{ item.sku }}
+                                        {% if item.barcode %}| Barcode: {{ item.barcode }}{% endif %}
+                                    </small>
+                                    {% if item.description %}
+                                    <div class="small text-muted">{{ item.description[:100] }}...</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if item.category %}
+                                <span class="badge bg-light text-dark">{{ item.category }}</span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <span class="me-2">{{ item.stock_qty }} {{ item.unit }}</span>
+                                {% if current_user.is_manager() %}
+                                <button class="btn btn-sm btn-outline-primary" 
+                                        onclick="showStockAdjustment({{ item.id }}, '{{ item.name }}', {{ item.stock_qty }})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">Min: {{ item.min_qty }}</small>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ format_currency(item.sale_price) }}</div>
+                            {% if can_edit_cost %}
+                            <small class="text-muted">Cost: {{ format_currency(item.cost_price) }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.stock_qty <= 0 %}
+                                <span class="badge bg-danger">Out of Stock</span>
+                            {% elif item.is_low_stock %}
+                                <span class="badge bg-warning">Low Stock</span>
+                            {% else %}
+                                <span class="badge bg-success">In Stock</span>
+                            {% endif %}
+                            
+                            {% if item.expiry_date %}
+                                {% if item.is_expired %}
+                                    <div><span class="badge bg-danger">Expired</span></div>
+                                {% elif item.days_until_expiry and item.days_until_expiry <= 30 %}
+                                    <div><span class="badge bg-warning">Expires {{ item.days_until_expiry }} days</span></div>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="{{ url_for('inventory.item_detail', item_id=item.id) }}" 
+                                   class="btn btn-sm btn-outline-info">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{{ url_for('inventory.edit_item', item_id=item.id) }}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <button class="btn btn-sm btn-outline-success" 
+                                        onclick="addToCart('{{ item.sku }}', '{{ item.name }}')">
+                                    <i class="fas fa-cart-plus"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if items.pages > 1 %}
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if items.has_prev %}
+                    <li class="page-item">
+                        <a class="page-link" href="{{ url_for('inventory.list_items', page=items.prev_num, **current_filters) }}">Previous</a>
+                    </li>
+                {% endif %}
+                
+                {% for page_num in items.iter_pages() %}
+                    {% if page_num %}
+                        {% if page_num != items.page %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('inventory.list_items', page=page_num, **current_filters) }}">{{ page_num }}</a>
+                            </li>
+                        {% else %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ page_num }}</span>
+                            </li>
+                        {% endif %}
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">…</span>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if items.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="{{ url_for('inventory.list_items', page=items.next_num, **current_filters) }}">Next</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        {% else %}
+        <!-- Empty State -->
+        <div class="text-center py-5">
+            <i class="fas fa-boxes fa-4x text-muted mb-3"></i>
+            <h5 class="text-muted">No items found</h5>
+            <p class="text-muted">
+                {% if current_filters.q or current_filters.category or current_filters.supplier %}
+                    No items match your current filters. Try adjusting your search criteria.
+                {% else %}
+                    Get started by adding your first inventory item.
+                {% endif %}
+            </p>
+            <div class="mt-3">
+                {% if current_filters.q or current_filters.category or current_filters.supplier %}
+                    <a href="{{ url_for('inventory.list_items') }}" class="btn btn-outline-secondary me-2">
+                        <i class="fas fa-times"></i> Clear Filters
+                    </a>
+                {% endif %}
+                <a href="{{ url_for('inventory.create_item') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Add First Item
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- QR Code Modal -->
+<div class="modal fade" id="qrModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">QR Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="qrCodeImage" src="" alt="QR Code" class="img-fluid mb-3">
+                <h6 id="qrItemName"></h6>
+                <p class="text-muted">Scan this code to view item details</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="printQR()">
+                    <i class="fas fa-print"></i> Print
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Adjustment Modal -->
+<div class="modal fade" id="stockAdjustmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Adjust Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="stockAdjustmentForm">
+                <div class="modal-body">
+                    <input type="hidden" id="adjustItemId">
+                    <div class="mb-3">
+                        <label class="form-label">Item</label>
+                        <input type="text" id="adjustItemName" class="form-control" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Current Stock</label>
+                        <input type="text" id="currentStock" class="form-control" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Adjustment</label>
+                        <input type="number" id="adjustment" class="form-control" step="1" required>
+                        <div class="form-text">Use positive numbers to add stock, negative to reduce</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reason</label>
+                        <input type="text" id="reason" class="form-control" placeholder="Reason for adjustment" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Apply Adjustment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// QR Code modal handling
+document.getElementById('qrModal').addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const qrData = button.getAttribute('data-qr');
+    const itemName = button.getAttribute('data-item');
+    
+    document.getElementById('qrCodeImage').src = 'data:image/png;base64,' + qrData;
+    document.getElementById('qrItemName').textContent = itemName;
+});
+
+// Stock adjustment
+function showStockAdjustment(itemId, itemName, currentStock) {
+    document.getElementById('adjustItemId').value = itemId;
+    document.getElementById('adjustItemName').value = itemName;
+    document.getElementById('currentStock').value = currentStock;
+    document.getElementById('adjustment').value = '';
+    document.getElementById('reason').value = '';
+    
+    new bootstrap.Modal(document.getElementById('stockAdjustmentModal')).show();
+}
+
+// Handle stock adjustment form
+document.getElementById('stockAdjustmentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const itemId = document.getElementById('adjustItemId').value;
+    const adjustment = parseFloat(document.getElementById('adjustment').value);
+    const reason = document.getElementById('reason').value;
+    
+    fetch(`/inventory/stock-adjustment/${itemId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            adjustment: adjustment,
+            reason: reason
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while adjusting stock.');
+    });
+});
+
+// Add to cart function
+function addToCart(sku, name) {
+    // Store in session storage for cart page
+    let cartItems = JSON.parse(sessionStorage.getItem('cartItems') || '[]');
+    const existingItem = cartItems.find(item => item.sku === sku);
+    
+    if (existingItem) {
+        existingItem.qty += 1;
+    } else {
+        cartItems.push({ sku: sku, name: name, qty: 1 });
+    }
+    
+    sessionStorage.setItem('cartItems', JSON.stringify(cartItems));
+    
+    if (window.ShopApp && window.ShopApp.showNotification) {
+        window.ShopApp.showNotification(`${name} added to cart`, 'success');
+    }
+    
+    // Redirect to cart page
+    window.location.href = '/sales/cart';
+}
+
+// Print QR code
+function printQR() {
+    const qrImage = document.getElementById('qrCodeImage');
+    const itemName = document.getElementById('qrItemName').textContent;
+    
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+        <html>
+            <head>
+                <title>QR Code - ${itemName}</title>
+                <style>
+                    body { text-align: center; font-family: Arial, sans-serif; }
+                    img { max-width: 200px; }
+                </style>
+            </head>
+            <body>
+                <h3>${itemName}</h3>
+                <img src="${qrImage.src}" />
+                <script>window.print(); window.close();</script>
+            </body>
+        </html>
+    `);
+}
+
+// Load summary data
+document.addEventListener('DOMContentLoaded', function() {
+    // This would typically be loaded via API call
+    // For now, calculate from visible items or load via AJAX
+    updateInventorySummary();
+});
+
+function updateInventorySummary() {
+    // Get counts from visible table rows
+    const rows = document.querySelectorAll('tbody tr');
+    let lowStockCount = 0;
+    let outStockCount = 0;
+    let totalValue = 0;
+    
+    rows.forEach(row => {
+        if (row.classList.contains('table-danger')) outStockCount++;
+        else if (row.classList.contains('table-warning')) lowStockCount++;
+    });
+    
+    document.getElementById('low-stock-count').textContent = lowStockCount;
+    document.getElementById('out-stock-count').textContent = outStockCount;
+    document.getElementById('inventory-value').textContent = 'Rs 0'; // Would calculate from API
+}
+</script>
+{% endblock %}

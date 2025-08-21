@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Shopkeeper - Professional Point of Sale{% endblock %}</title>
+    
+    <!-- Meta tags -->
+    <meta name="description" content="Professional point of sale system for retail shops">
+    <meta name="theme-color" content="#2c3e50">
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/styles.css') }}" rel="stylesheet">
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body data-user-theme="{{ get_user_theme() }}" data-theme="{{ get_user_theme() }}">
+    <!-- Navigation -->
+    {# Render the page wrapper conditionally but define the content block only once #}
+    {% if current_user.is_authenticated %}
+        {% include 'layout/navbar.html' %}
+        <div class="container-fluid">
+            <div class="row">
+                <!-- Sidebar -->
+                <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse" id="sidebarMenu">
+                    {% include 'layout/sidebar.html' %}
+                </nav>
+                
+                <!-- Main content -->
+                <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                    <div class="py-3">
+    {% else %}
+        <!-- Login page layout -->
+        <div class="container-fluid h-100">
+    {% endif %}
+
+    <!-- Flash messages -->
+    {% include 'layout/flashes.html' %}
+
+    <!-- Page content (single block) -->
+    {% block content %}{% endblock %}
+
+    {% if current_user.is_authenticated %}
+                    </div>
+                </main>
+            </div>
+        </div>
+    {% else %}
+        </div>
+    {% endif %}
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Core App JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    
+    <!-- Chart.js if needed -->
+    {% block chart_data %}{% endblock %}
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    
+    <!-- Page-specific JavaScript -->
+    {% block extra_js %}{% endblock %}
+    
+    <!-- Loading overlay for navigation -->
+    <div id="loading-overlay" class="d-none position-fixed w-100 h-100" style="top: 0; left: 0; background: rgba(255,255,255,0.8); z-index: 9999;">
+        <div class="d-flex justify-content-center align-items-center h-100">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- PWA Support -->
+    <script>
+        // Service Worker registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(console.error);
+        }
+        
+        // Global error handling
+        window.addEventListener('error', function(e) {
+            console.error('Global error:', e.error);
+        });
+        
+        // Performance monitoring
+        window.addEventListener('load', function() {
+            if (window.performance) {
+                const loadTime = window.performance.timing.loadEventEnd - window.performance.timing.navigationStart;
+                console.log('Page load time:', loadTime + 'ms');
+            }
+        });
+    </script>
+</body>
+</html>

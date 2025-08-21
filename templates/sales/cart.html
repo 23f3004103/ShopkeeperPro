@@ -1,0 +1,726 @@
+{% extends 'base.html' %}
+
+{% block title %}Sales Cart - Shopkeeper{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="fas fa-shopping-cart me-2"></i>Sales Cart</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{{ url_for('sales.quick_sell') }}" class="btn btn-outline-primary">
+                <i class="fas fa-bolt"></i> Quick Sale
+            </a>
+            <a href="{{ url_for('inventory.list_items') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-boxes"></i> Browse Items
+            </a>
+        </div>
+        <button type="button" class="btn btn-outline-danger" onclick="clearCart()">
+            <i class="fas fa-trash"></i> Clear Cart
+        </button>
+    </div>
+</div>
+
+<form method="post" id="saleForm">
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Item Search -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6 class="card-title mb-0"><i class="fas fa-search me-2"></i>Add Items to Cart</h6>
+                </div>
+                <div class="card-body">
+                    <div class="position-relative">
+                        <input type="text" 
+                               class="form-control form-control-lg" 
+                               id="add_item_input" 
+                               placeholder="Search items by name or SKU..." 
+                               data-typeahead="/inventory/api/items"
+                               autocomplete="off">
+                        <div class="position-absolute top-50 end-0 translate-middle-y me-3">
+                            <i class="fas fa-search text-muted"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart Items -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Cart Items</h5>
+                    <span class="badge bg-primary" id="cart-count">0 items</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0" id="dynamic-cart-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 100px;">SKU</th>
+                                    <th>Item</th>
+                                    <th style="width: 80px;">Price</th>
+                                    <th style="width: 60px;">Tax</th>
+                                    <th style="width: 120px;">Quantity</th>
+                                    <th style="width: 100px;">Subtotal</th>
+                                    <th style="width: 80px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Cart items will be dynamically added here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Empty Cart State -->
+                    <div id="empty-cart" class="text-center py-5">
+                        <i class="fas fa-shopping-cart fa-4x text-muted mb-3"></i>
+                        <h5 class="text-muted">Your cart is empty</h5>
+                        <p class="text-muted">Search and add items to get started</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <!-- Customer Information -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="card-title mb-0"><i class="fas fa-user me-2"></i>Customer Information</h6>
+                </div>
+                <div class="card-body">
+                    <div class="position-relative">
+                        <input type="text" 
+                               class="form-control" 
+                               name="customer_name" 
+                               placeholder="Customer name (optional)"
+                               data-typeahead="/api/customers"
+                               autocomplete="off">
+                        <small class="form-text text-muted">Leave blank for walk-in customer</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Method -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="card-title mb-0"><i class="fas fa-credit-card me-2"></i>Payment Method</h6>
+                </div>
+                <div class="card-body">
+                    <select class="form-select" name="payment_method" id="payment_method" required>
+                        <option value="cash" selected>Cash</option>
+                        <option value="online">Online/Digital</option>
+                        <option value="credit">Credit Account</option>
+                        <option value="card">Card</option>
+                    </select>
+
+                    <!-- Cash Payment Fields -->
+                    <div class="cash-only mt-3">
+                        <label class="form-label">Amount Received</label>
+                        <div class="input-group">
+                            <span class="input-group-text">Rs</span>
+                            <input type="number" 
+                                   class="form-control" 
+                                   name="paid_amount" 
+                                   id="paid_amount"
+                                   step="0.01" 
+                                   min="0" 
+                                   placeholder="0.00">
+                        </div>
+                        <div class="mt-2">
+                            <small class="text-muted">Change Due: </small>
+                            <span class="fw-bold" id="change_due">Rs 0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Online Payment Fields -->
+                    <div class="online-only mt-3 d-none">
+                        <div class="mb-2">
+                            <label class="form-label">Payment Provider</label>
+                            <select class="form-select" name="provider">
+                                <option value="esewa">eSewa</option>
+                                <option value="khalti">Khalti</option>
+                                <option value="bank">Bank Transfer</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Transaction Reference</label>
+                            <input type="text" class="form-control" name="reference" placeholder="Transaction ID">
+                        </div>
+                    </div>
+
+                    <!-- Credit Account Fields -->
+                    <div class="credit-only mt-3 d-none">
+                        <div class="alert alert-info">
+                            <small><i class="fas fa-info-circle me-1"></i>Customer name is required for credit sales</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart Totals -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="card-title mb-0"><i class="fas fa-calculator me-2"></i>Order Summary</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-2">
+                        <div class="col">Subtotal:</div>
+                        <div class="col-auto fw-bold">Rs <span id="cart_subtotal">0.00</span></div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col">Tax:</div>
+                        <div class="col-auto fw-bold">Rs <span id="cart_tax">0.00</span></div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col">
+                            <div class="d-flex align-items-center">
+                                <span>Discount:</span>
+                                <input type="number" 
+                                       class="form-control form-control-sm ms-2" 
+                                       style="width: 80px;" 
+                                       name="discount" 
+                                       id="discount_input"
+                                       step="0.01" 
+                                       min="0" 
+                                       placeholder="0">
+                            </div>
+                        </div>
+                        <div class="col-auto fw-bold">Rs <span id="cart_discount">0.00</span></div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col"><h6>Total:</h6></div>
+                        <div class="col-auto"><h5 class="text-success">Rs <span id="cart_total">0.00</span></h5></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="card-title mb-0"><i class="fas fa-sticky-note me-2"></i>Notes</h6>
+                </div>
+                <div class="card-body">
+                    <textarea class="form-control" 
+                              name="notes" 
+                              rows="3" 
+                              placeholder="Additional notes for this sale..."></textarea>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-success btn-lg" id="checkout-btn" disabled>
+                    <i class="fas fa-check-circle me-2"></i>Complete Sale
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="saveDraft()">
+                    <i class="fas fa-save me-2"></i>Save as Draft
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Item Selection Modal (for mobile) -->
+<div class="modal fade" id="itemModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Select Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="modal-search" placeholder="Search items...">
+                </div>
+                <div id="modal-items-list">
+                    <!-- Items will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cart Item Template (Hidden) -->
+<template id="cart-item-template">
+    <tr class="cart-item">
+        <td>
+            <input type="hidden" name="sku_{SKU}" value="on">
+            <small class="fw-bold">{SKU}</small>
+        </td>
+        <td>
+            <div class="fw-semibold">{NAME}</div>
+            <small class="text-muted">{SUPPLIER}</small>
+        </td>
+        <td class="line-price">{PRICE}</td>
+        <td class="line-tax">{TAX}</td>
+        <td>
+         <div class="input-group input-group-sm">
+            <button type="button" class="btn btn-outline-secondary qty-decrease" aria-label="Decrease">-</button>
+            <input class="form-control form-control-sm text-center line-qty" 
+                type="number" 
+                step="1" 
+                min="0" 
+                max="{STOCK}"
+                name="qty_{SKU}" 
+                value="{QTY}"
+                data-sku="{SKU}"
+                onwheel="this.blur()">
+            <button type="button" class="btn btn-outline-secondary qty-increase" aria-label="Increase">+</button>
+         </div>
+            <small class="text-muted">Max: {STOCK}</small>
+        </td>
+        <td class="fw-bold line-subtotal">Rs 0.00</td>
+        <td>
+            <button type="button" class="btn btn-sm btn-outline-danger btn-remove" title="Remove item">
+                <i class="fas fa-trash"></i>
+            </button>
+        </td>
+    </tr>
+</template>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Global cart data
+let cartItems = [];
+let cartTotal = 0;
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Load cart from session storage if available
+    loadCartFromStorage();
+    
+    // Initialize payment method handling
+    initializePaymentMethods();
+    
+    // Initialize cart calculations
+    updateCartDisplay();
+    
+    // Set up event listeners
+    setupEventListeners();
+});
+
+// Load cart items from session storage
+function loadCartFromStorage() {
+    const savedCart = sessionStorage.getItem('cartItems');
+    if (savedCart) {
+        const items = JSON.parse(savedCart);
+        items.forEach(item => {
+            // Add item to cart (you'll need to fetch full item details)
+            addItemToCart(item.sku, item.name, item.qty || 1);
+        });
+        // Clear session storage after loading
+        sessionStorage.removeItem('cartItems');
+    }
+}
+
+// Initialize payment method handling
+function initializePaymentMethods() {
+    const paymentSelect = document.getElementById('payment_method');
+    const paidAmountInput = document.getElementById('paid_amount');
+    
+    paymentSelect.addEventListener('change', function() {
+        updatePaymentFields();
+        calculateChangeDue();
+    });
+    
+    if (paidAmountInput) {
+        paidAmountInput.addEventListener('input', calculateChangeDue);
+    }
+    
+    // Initial setup
+    updatePaymentFields();
+}
+
+// Update payment method specific fields
+function updatePaymentFields() {
+    const method = document.getElementById('payment_method').value;
+    
+    document.querySelectorAll('.cash-only').forEach(el => {
+        el.classList.toggle('d-none', method !== 'cash');
+    });
+    
+    document.querySelectorAll('.online-only').forEach(el => {
+        el.classList.toggle('d-none', method !== 'online');
+    });
+    
+    document.querySelectorAll('.credit-only').forEach(el => {
+        el.classList.toggle('d-none', method !== 'credit');
+    });
+    
+    // Set required fields based on payment method
+    const paidAmountInput = document.getElementById('paid_amount');
+    const customerNameInput = document.querySelector('[name="customer_name"]');
+    
+    if (method === 'cash' && paidAmountInput) {
+        paidAmountInput.required = true;
+        paidAmountInput.value = cartTotal.toFixed(2);
+    } else if (paidAmountInput) {
+        paidAmountInput.required = false;
+    }
+    
+    if (method === 'credit' && customerNameInput) {
+        customerNameInput.required = true;
+    } else if (customerNameInput) {
+        customerNameInput.required = false;
+    }
+}
+
+// Calculate change due for cash payments
+function calculateChangeDue() {
+    const paidInput = document.getElementById('paid_amount');
+    const paidAmount = parseFloat(paidInput?.value || 0);
+
+    // Prefer reading the displayed total from the DOM (fallback to cartTotal variable)
+    let total = 0;
+    const totalEl = document.getElementById('cart_total');
+    if (totalEl) {
+        // Remove non-numeric characters (like currency symbols) and parse
+        const parsed = parseFloat(totalEl.textContent.replace(/[^0-9.-]+/g, ''));
+        total = isNaN(parsed) ? (cartTotal || 0) : parsed;
+    } else {
+        total = cartTotal || 0;
+    }
+
+    const changeDue = Math.max(0, paidAmount - total);
+
+    const changeDueElement = document.getElementById('change_due');
+    if (changeDueElement) {
+        changeDueElement.textContent = `Rs ${changeDue.toFixed(2)}`;
+        changeDueElement.className = changeDue < 0 ? 'fw-bold text-danger' : 'fw-bold text-success';
+    }
+}
+
+// Set up event listeners
+function setupEventListeners() {
+    // Discount input
+    const discountInput = document.getElementById('discount_input');
+    if (discountInput) {
+        discountInput.addEventListener('input', updateCartDisplay);
+    }
+    
+    // Form submission
+    const saleForm = document.getElementById('saleForm');
+    saleForm.addEventListener('submit', function(e) {
+        if (cartItems.length === 0) {
+            e.preventDefault();
+            alert('Please add at least one item to the cart.');
+            return false;
+        }
+        
+        // Validate payment for cash method
+        const paymentMethod = document.getElementById('payment_method').value;
+        const paidAmount = parseFloat(document.getElementById('paid_amount')?.value || 0);
+        
+        if (paymentMethod === 'cash' && paidAmount < cartTotal) {
+            e.preventDefault();
+            alert(`Insufficient payment. Total: Rs ${cartTotal.toFixed(2)}, Paid: Rs ${paidAmount.toFixed(2)}`);
+            return false;
+        }
+        
+        // Show loading
+        const submitBtn = document.getElementById('checkout-btn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    });
+}
+
+// Add item to cart (called by typeahead selection)
+window.selectItem = function(item) {
+    addItemToCart(item.sku, item.name, 1, item.sale_price, item.tax_rate, item.stock_qty, item.supplier || '');
+    document.getElementById('add_item_input').value = '';
+    hideTypeaheadResults();
+};
+
+// Add item to cart function
+function addItemToCart(sku, name, qty = 1, price = 0, taxRate = 0, stock = 999, supplier = '') {
+    // If item already exists in the DOM, just update the qty
+    const existingItemRow = document.querySelector(`tr[data-sku="${sku}"]`);
+    if (existingItemRow) {
+        const qtyInput = existingItemRow.querySelector('.line-qty');
+        const newQty = parseFloat(qtyInput.value) + qty;
+        if (newQty <= stock) {
+            qtyInput.value = newQty;
+            updateLineTotal(existingItemRow);
+            updateCartDisplay();
+        } else {
+            alert(`Cannot add more. Maximum available: ${stock}`);
+        }
+        return;
+    }
+
+    // Create new row from template safely (avoid nesting <tr> inside <tr>)
+    const template = document.getElementById('cart-item-template');
+    const tbody = document.querySelector('#dynamic-cart-table tbody');
+
+    let rowHTML = template.innerHTML
+        .replace(/{SKU}/g, sku)
+        .replace(/{NAME}/g, name)
+        .replace(/{SUPPLIER}/g, supplier)
+        .replace(/{PRICE}/g, price.toFixed(2))
+        .replace(/{TAX}/g, taxRate.toFixed(2))
+        .replace(/{QTY}/g, qty)
+        .replace(/{STOCK}/g, stock);
+
+    // Parse the template HTML and extract the <tr> node it contains
+    const wrapper = document.createElement('tbody');
+    wrapper.innerHTML = rowHTML.trim();
+    const newRow = wrapper.querySelector('tr') || wrapper.firstElementChild;
+    if (!newRow) return; // nothing to add
+
+    newRow.classList.add('cart-item');
+    newRow.setAttribute('data-sku', sku);
+
+    tbody.appendChild(newRow);
+
+    // Add event listeners for the new row
+    setupRowEventListeners(newRow);
+
+    // Keep cartItems in sync
+    cartItems.push({ sku, name, qty: Number(qty), price: Number(price), taxRate: Number(taxRate), stock: Number(stock) });
+
+    // Update cart
+    updateCartDisplay();
+
+    // Show success message
+    if (window.ShopApp && window.ShopApp.showNotification) {
+        window.ShopApp.showNotification(`${name} added to cart`, 'success');
+    }
+}
+
+// Setup event listeners for cart row
+function setupRowEventListeners(row) {
+    // Quantity change
+    const qtyInput = row.querySelector('.line-qty');
+    qtyInput.addEventListener('input', function() {
+        const maxQty = parseFloat(this.getAttribute('max'));
+        const currentQty = parseFloat(this.value);
+        
+        if (currentQty > maxQty) {
+            this.value = maxQty;
+            alert(`Maximum available quantity is ${maxQty}`);
+        }
+        updateLineTotal(row);
+        // Update cartItems entry for this sku
+        const sku = row.getAttribute('data-sku');
+        const entry = cartItems.find(i => i.sku === sku);
+        if (entry) entry.qty = Number(this.value || 0);
+        updateCartDisplay();
+    });
+    // +/- buttons
+    const decBtn = row.querySelector('.qty-decrease');
+    const incBtn = row.querySelector('.qty-increase');
+    if (decBtn) decBtn.addEventListener('click', function() {
+        const current = parseInt(qtyInput.value || '0', 10) || 0;
+        const min = parseInt(qtyInput.getAttribute('min') || '0', 10);
+        qtyInput.value = Math.max(min, current - 1);
+        qtyInput.dispatchEvent(new Event('input'));
+    });
+    if (incBtn) incBtn.addEventListener('click', function() {
+        const current = parseInt(qtyInput.value || '0', 10) || 0;
+        const max = parseInt(qtyInput.getAttribute('max') || '9999', 10);
+        qtyInput.value = Math.min(max, current + 1);
+        qtyInput.dispatchEvent(new Event('input'));
+    });
+    
+    // Remove button
+    const removeBtn = row.querySelector('.btn-remove');
+    removeBtn.addEventListener('click', function() {
+        const sku = row.getAttribute('data-sku');
+        row.remove();
+        // Remove from cartItems array
+        cartItems = cartItems.filter(i => i.sku !== sku);
+        updateCartDisplay();
+
+        if (window.ShopApp && window.ShopApp.showNotification) {
+            window.ShopApp.showNotification('Item removed from cart', 'info');
+        }
+    });
+}
+
+// Update line total for a specific row
+function updateLineTotal(row) {
+    const price = parseFloat(row.querySelector('.line-price').textContent);
+    const taxRate = parseFloat(row.querySelector('.line-tax').textContent);
+    const qty = parseFloat(row.querySelector('.line-qty').value) || 0;
+    
+    const subtotal = price * qty;
+    const tax = subtotal * (taxRate / 100);
+    const total = subtotal + tax;
+    
+    row.querySelector('.line-subtotal').textContent = `Rs ${total.toFixed(2)}`;
+}
+
+// Update cart display and totals
+function updateCartDisplay() {
+    const rows = document.querySelectorAll('.cart-item');
+    const emptyState = document.getElementById('empty-cart');
+    const checkoutBtn = document.getElementById('checkout-btn');
+    const cartCount = document.getElementById('cart-count');
+    
+    let subtotal = 0;
+    let tax = 0;
+    let itemCount = 0;
+    // Rebuild cartItems from DOM to ensure consistency
+    cartItems = [];
+    
+    // Show/hide empty state
+    if (rows.length === 0) {
+        emptyState.style.display = 'block';
+        checkoutBtn.disabled = true;
+    } else {
+        emptyState.style.display = 'none';
+        checkoutBtn.disabled = false;
+    }
+    
+    // Calculate totals
+    rows.forEach(row => {
+        updateLineTotal(row);
+        
+        const price = parseFloat(row.querySelector('.line-price').textContent);
+        const taxRate = parseFloat(row.querySelector('.line-tax').textContent);
+        const qty = parseFloat(row.querySelector('.line-qty').value) || 0;
+        
+        const lineSubtotal = price * qty;
+        const lineTax = lineSubtotal * (taxRate / 100);
+        
+        subtotal += lineSubtotal;
+        tax += lineTax;
+        itemCount++;
+
+        // Push to cartItems so it's in sync with DOM
+        const sku = row.getAttribute('data-sku');
+        const name = row.querySelector('.fw-semibold')?.textContent || '';
+        cartItems.push({ sku, name, qty: Number(qty), price: Number(price), taxRate: Number(taxRate) });
+    });
+    
+    const discount = parseFloat(document.getElementById('discount_input')?.value || 0);
+    cartTotal = subtotal + tax - discount;
+    
+    // Update display
+    document.getElementById('cart_subtotal').textContent = subtotal.toFixed(2);
+    document.getElementById('cart_tax').textContent = tax.toFixed(2);
+    document.getElementById('cart_discount').textContent = discount.toFixed(2);
+    document.getElementById('cart_total').textContent = cartTotal.toFixed(2);
+    cartCount.textContent = `${itemCount} item${itemCount !== 1 ? 's' : ''}`;
+    
+    // Update paid amount for cash payments
+    const paymentMethod = document.getElementById('payment_method').value;
+    const paidAmountInput = document.getElementById('paid_amount');
+    
+    if (paymentMethod === 'cash' && paidAmountInput) {
+        if (!paidAmountInput.value || parseFloat(paidAmountInput.value) < cartTotal) {
+            paidAmountInput.value = cartTotal.toFixed(2);
+        }
+        calculateChangeDue();
+    }
+}
+
+// Clear cart
+function clearCart() {
+    if (confirm('Are you sure you want to clear the entire cart?')) {
+        // Remove rows and reset cartItems
+        const tbody = document.querySelector('#dynamic-cart-table tbody');
+        if (tbody) {
+            // Remove only the rows inside tbody
+            while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+        }
+        cartItems = [];
+        updateCartDisplay();
+
+        // Reset payment and discount fields
+        const paidInput = document.getElementById('paid_amount');
+        if (paidInput) paidInput.value = '';
+        const discount = document.getElementById('discount_input');
+        if (discount) discount.value = '';
+        document.getElementById('change_due').textContent = 'Rs 0.00';
+
+        if (window.ShopApp && window.ShopApp.showNotification) {
+            window.ShopApp.showNotification('Cart cleared', 'info');
+        }
+    }
+}
+
+// Save cart as draft
+function saveDraft() {
+    const cartData = [];
+    document.querySelectorAll('.cart-item').forEach(row => {
+        const sku = row.getAttribute('data-sku');
+        const name = row.querySelector('.fw-semibold').textContent;
+        const qty = parseFloat(row.querySelector('.line-qty').value);
+        cartData.push({ sku, name, qty });
+    });
+    
+    if (cartData.length > 0) {
+        localStorage.setItem('cart_draft', JSON.stringify({
+            items: cartData,
+            customer: document.querySelector('[name="customer_name"]').value,
+            payment_method: document.getElementById('payment_method').value,
+            notes: document.querySelector('[name="notes"]').value,
+            discount: document.getElementById('discount_input').value,
+            saved_at: new Date().toISOString()
+        }));
+        
+        if (window.ShopApp && window.ShopApp.showNotification) {
+            window.ShopApp.showNotification('Cart saved as draft', 'success');
+        }
+    }
+}
+
+// Load draft (call this on page load if needed)
+function loadDraft() {
+    const draft = localStorage.getItem('cart_draft');
+    if (draft) {
+        const data = JSON.parse(draft);
+        // Implement draft loading logic
+        if (confirm('Load saved cart draft?')) {
+            // Load draft items, customer info, etc.
+            localStorage.removeItem('cart_draft');
+        }
+    }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    // F1 - Focus search
+    if (e.key === 'F1') {
+        e.preventDefault();
+        document.getElementById('add_item_input').focus();
+    }
+    
+    // F2 - Quick sell
+    if (e.key === 'F2') {
+        e.preventDefault();
+        window.location.href = '/sales/quick-sell';
+    }
+    
+    // F9 - Complete sale (if cart not empty)
+    if (e.key === 'F9' && !document.getElementById('checkout-btn').disabled) {
+        e.preventDefault();
+        document.getElementById('saleForm').submit();
+    }
+    
+    // ESC - Clear search
+    if (e.key === 'Escape') {
+        const searchInput = document.getElementById('add_item_input');
+        if (searchInput === document.activeElement) {
+            searchInput.value = '';
+        }
+    }
+});
+
+// Hide typeahead results
+function hideTypeaheadResults() {
+    const results = document.querySelector('.typeahead-results');
+    if (results) {
+        results.style.display = 'none';
+    }
+}
+
+// Customer selection function (called by typeahead)
+window.selectCustomer = function(customer) {
+    document.querySelector('[name="customer_name"]').value = customer.name;
+    hideTypeaheadResults();
+};
+</script>
+{% endblock %}

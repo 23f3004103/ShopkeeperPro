@@ -1,0 +1,395 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Shopkeeper{% endblock %}
+
+{% block chart_data %}
+{# Embed dashboard chart data as JSON to avoid Jinja inside executable JS #}
+<script id="dashboard-data" type="application/json">
+{
+    "dailySalesData": {{ daily_sales|tojson }},
+    "paymentMethodData": {{ payment_methods|tojson }},
+    "categoryPerformanceData": {{ category_performance|tojson }}
+}
+</script>
+<script>
+    // Parse embedded JSON and expose to window for charts.js
+    (function() {
+        const el = document.getElementById('dashboard-data');
+        if (!el) return;
+            try {
+                const parsed = JSON.parse(el.textContent);
+                // Expose both parsed objects and JSON strings to be robust against different consumers
+                window.dailySalesData = parsed.dailySalesData || [];
+                window.paymentMethodData = parsed.paymentMethodData || [];
+                window.categoryPerformanceData = parsed.categoryPerformanceData || [];
+                try { window.dailySalesDataRaw = JSON.stringify(window.dailySalesData); } catch(e) { window.dailySalesDataRaw = null; }
+                try { window.paymentMethodDataRaw = JSON.stringify(window.paymentMethodData); } catch(e) { window.paymentMethodDataRaw = null; }
+                try { window.categoryPerformanceDataRaw = JSON.stringify(window.categoryPerformanceData); } catch(e) { window.categoryPerformanceDataRaw = null; }
+        } catch (e) {
+            console.error('Failed to parse dashboard data JSON', e);
+                window.dailySalesData = window.dailySalesData || [];
+                window.paymentMethodData = window.paymentMethodData || [];
+                window.categoryPerformanceData = window.categoryPerformanceData || [];
+                window.dailySalesDataRaw = window.dailySalesDataRaw || null;
+                window.paymentMethodDataRaw = window.paymentMethodDataRaw || null;
+                window.categoryPerformanceDataRaw = window.categoryPerformanceDataRaw || null;
+        }
+    })();
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+            <a href="{{ url_for('reports.analytics') }}" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-chart-line"></i> Analytics
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Key Metrics Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card dashboard-card">
+            <div class="card-body text-center">
+                <div class="display-4 mb-2" id="sales-today">{{ format_currency(sales_24h) }}</div>
+                <h5 class="card-title mb-0">Today's Sales</h5>
+                <small class="text-light opacity-75">{{ txn_count_24h }} transactions</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card dashboard-card success">
+            <div class="card-body text-center">
+                <div class="display-4 mb-2" id="sales-week">{{ format_currency(sales_7d) }}</div>
+                <h5 class="card-title mb-0">This Week</h5>
+                <small class="text-light opacity-75">{{ txn_count_7d }} transactions</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card dashboard-card warning">
+            <div class="card-body text-center">
+                <div class="display-4 mb-2" id="low-stock">{{ low_stock_count }}</div>
+                <h5 class="card-title mb-0">Low Stock Items</h5>
+                <small class="text-light opacity-75">
+                    <a href="{{ url_for('inventory.low_stock') }}" class="text-light">
+                        <i class="fas fa-eye"></i> View Items
+                    </a>
+                </small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card dashboard-card info">
+            <div class="card-body text-center">
+                <div class="display-4 mb-2" id="credit-outstanding">{{ format_currency(total_outstanding) }}</div>
+                <h5 class="card-title mb-0">Credit Outstanding</h5>
+                <small class="text-light opacity-75">{{ overdue_accounts }} accounts</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Secondary Metrics -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted mb-1">Inventory Value</h6>
+                        <h4 class="mb-0">{{ format_currency(inventory_value) }}</h4>
+                    </div>
+                    <div class="text-primary">
+                        <i class="fas fa-boxes fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted mb-1">Expiring Soon</h6>
+                        <h4 class="mb-0">{{ expiring_soon }}</h4>
+                    </div>
+                    <div class="text-warning">
+                        <i class="fas fa-clock fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted mb-1">Monthly Sales</h6>
+                        <h4 class="mb-0">{{ format_currency(sales_30d) }}</h4>
+                    </div>
+                    <div class="text-success">
+                        <i class="fas fa-chart-trending-up fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-line me-2"></i>Sales Trend (Last 7 Days)
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="salesTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-credit-card me-2"></i>Payment Methods
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="paymentMethodChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Data Tables Row -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-star me-2"></i>Top Selling Items
+                </h5>
+                <small class="text-muted">Last 30 days</small>
+            </div>
+            <div class="card-body">
+                {% if top_items %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th class="text-end">Qty Sold</th>
+                                    <th class="text-end">Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item_data in top_items %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">{{ item_data.item.name }}</div>
+                                        <small class="text-muted">{{ item_data.item.sku }}</small>
+                                    </td>
+                                    <td class="text-end">{{ item_data.qty }}</td>
+                                    <td class="text-end">{{ format_currency(item_data.revenue) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-3">
+                        <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No sales data available</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-clock me-2"></i>Recent Activity
+                </h5>
+                <a href="{{ url_for('sales.sales_list') }}" class="btn btn-sm btn-outline-primary">
+                    View All
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_sales %}
+                    <div class="timeline">
+                        {% for sale in recent_sales %}
+                        <div class="d-flex mb-3">
+                            <div class="flex-shrink-0">
+                                <div class="bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                    <i class="fas fa-receipt text-white small"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <div class="fw-semibold">{{ sale.invoice_no }}</div>
+                                        <small class="text-muted">
+                                            {{ sale.customer_name or 'Walk-in' }} • {{ sale.payment_method.title() }}
+                                        </small>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">{{ format_currency(sale.total) }}</div>
+                                        <small class="text-muted">{{ sale.created_at.strftime('%H:%M') }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-3">
+                        <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No recent sales</p>
+                        <a href="{{ url_for('sales.cart') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Make First Sale
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Performance Chart -->
+<div class="row g-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-tags me-2"></i>Category Performance
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if category_performance %}
+                    <div class="chart-container">
+                        <canvas id="categoryPerformanceChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-chart-bar fa-4x text-muted mb-3"></i>
+                        <h6 class="text-muted">No category data available</h6>
+                        <p class="text-muted">Sales data will appear here once you start making sales.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions Floating Button (Mobile) -->
+<div class="d-md-none">
+    <div class="dropdown position-fixed" style="bottom: 80px; right: 20px; z-index: 1000;">
+        <button class="btn btn-primary rounded-circle" type="button" id="quickActionsDropdown" data-bs-toggle="dropdown" style="width: 56px; height: 56px;">
+            <i class="fas fa-plus"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url_for('sales.cart') }}"><i class="fas fa-shopping-cart me-2"></i>New Sale</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('sales.quick_sell') }}"><i class="fas fa-bolt me-2"></i>Quick Sale</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('inventory.create_item') }}"><i class="fas fa-box me-2"></i>Add Item</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('alerts.alerts_page') }}"><i class="fas fa-bell me-2"></i>View Alerts</a></li>
+        </ul>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Update dashboard data every 5 minutes using API endpoint
+    setInterval(function() {
+        fetch('/api/dashboard-data')
+            .then(response => response.json())
+            .then(data => {
+                // API returns quick metrics directly
+                if (data) {
+                    // Map API response to the update function's expected shape
+                    const mapped = {
+                        sales: {
+                            today: data.sales_today || 0,
+                            week: data.sales_week || 0,
+                            month: 0
+                        },
+                        inventory: {
+                            low_stock_count: data.low_stock_count || 0
+                        },
+                        credit: {
+                            total_outstanding: data.total_outstanding || 0
+                        }
+                    };
+                    updateDashboardMetrics(mapped);
+                }
+            })
+            .catch(error => console.error('Dashboard update error:', error));
+    }, 5 * 60 * 1000);
+
+    function updateDashboardMetrics(data) {
+        document.getElementById('sales-today').textContent = 'Rs ' + data.sales.today.toLocaleString();
+        document.getElementById('sales-week').textContent = 'Rs ' + data.sales.week.toLocaleString();
+        document.getElementById('low-stock').textContent = data.inventory.low_stock_count;
+        document.getElementById('credit-outstanding').textContent = 'Rs ' + data.credit.total_outstanding.toLocaleString();
+    }
+</script>
+<script>
+// Optional visual debug: append a banner showing which charts were instantiated.
+// Enable by adding ?debug_charts=1 to the URL.
+(function() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.get('debug_charts')) return;
+        window.addEventListener('load', function() {
+            const ids = ['salesTrendChart','paymentMethodChart','categoryPerformanceChart'];
+            const results = ids.map(id => {
+                const el = document.getElementById(id);
+                if (!el) return {id, found:false};
+                let chart = null;
+                try { chart = (window.Chart && window.Chart.getChart) ? window.Chart.getChart(el) : null; } catch(e) { chart = null; }
+                return {id, found: !!chart, chartType: chart ? chart.config.type : null};
+            });
+
+            const banner = document.createElement('div');
+            banner.style.position = 'fixed';
+            banner.style.top = '10px';
+            banner.style.right = '10px';
+            banner.style.zIndex = 2147483647;
+            banner.style.background = 'rgba(0,0,0,0.85)';
+            banner.style.color = 'white';
+            banner.style.padding = '10px 14px';
+            banner.style.borderRadius = '8px';
+            banner.style.fontSize = '13px';
+            banner.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
+            banner.innerHTML = '<strong>Chart debug</strong><br/>' + results.map(r => {
+                if (!r.found) return `<div style="opacity:0.8">${r.id}: <span style='color:#f44336'>not created</span></div>`;
+                return `<div style="opacity:0.9">${r.id}: <span style='color:#4caf50'>created</span> (${r.chartType})</div>`;
+            }).join('');
+
+            document.body.appendChild(banner);
+        });
+    } catch(e) { console.error('chart debug banner failed', e); }
+})();
+</script>
+{% endblock %}

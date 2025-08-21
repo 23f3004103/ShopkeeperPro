@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+
+{% block title %}Quick Sale - Shopkeeper{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="fas fa-bolt me-2"></i>Quick Sale</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{{ url_for('sales.cart') }}" class="btn btn-outline-primary">
+                <i class="fas fa-shopping-cart"></i> Full Cart
+            </a>
+            <a href="{{ url_for('sales.sales_list') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-list"></i> Sales History
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow">
+            <div class="card-header text-center">
+                <h4 class="card-title mb-0">Single Item Sale</h4>
+                <small class="text-muted">Perfect for quick transactions</small>
+            </div>
+            <div class="card-body">
+                <form method="post" id="quickSaleForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <!-- Item Selection -->
+                    <div class="mb-4">
+                        <label for="{{ form.sku.id }}" class="form-label fw-semibold">
+                            <i class="fas fa-search me-2"></i>Item
+                        </label>
+                        <div class="position-relative">
+                            {{ form.sku(class="form-control form-control-lg", 
+                                       placeholder="Enter SKU or search item...",
+                                       data_typeahead="/inventory/api/items",
+                                       autocomplete="off") }}
+                            <div class="position-absolute top-50 end-0 translate-middle-y me-3">
+                                <i class="fas fa-search text-muted"></i>
+                            </div>
+                        </div>
+                        {% if form.sku.errors %}
+                            <div class="text-danger small mt-1">{{ form.sku.errors[0] }}</div>
+                        {% endif %}
+                        <div class="form-text">Scan barcode or type to search</div>
+                    </div>
+
+                    <!-- Selected Item Display -->
+                    <div id="selected-item" class="card mb-4" style="display: none;">
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h6 class="card-title mb-1" id="item-name">Item Name</h6>
+                                    <p class="text-muted mb-1" id="item-sku">SKU: </p>
+                                    <small class="text-muted" id="item-supplier">Supplier: </small>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    <div class="fs-4 fw-bold text-success" id="item-price">Rs 0.00</div>
+                                    <small class="text-muted">Stock: <span id="item-stock">0</span></small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Single item quick sale: no mini-cart shown -->
+
+                    <!-- Quantity -->
+                    <div class="mb-4">
+                        <label for="{{ form.qty.id }}" class="form-label fw-semibold">
+                            <i class="fas fa-hashtag me-2"></i>{{ form.qty.label.text }}
+                        </label>
+                        <div class="input-group input-group-lg">
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustQuantity(-1)">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                            {{ form.qty(class="form-control text-center", min="1", step="1") }}
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustQuantity(1)">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                        {% if form.qty.errors %}
+                            <div class="text-danger small mt-1">{{ form.qty.errors[0] }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Payment Method -->
+                    <div class="mb-4">
+                        <label for="{{ form.payment_method.id }}" class="form-label fw-semibold">
+                            <i class="fas fa-credit-card me-2"></i>Payment Method
+                        </label>
+                        {{ form.payment_method(class="form-select form-select-lg", id="payment_method") }}
+                    </div>
+
+                                    <!-- Credit taker name (shown only when Credit is selected) -->
+                                    <div class="mb-4" id="credit-name-group" style="display: none;">
+                                        <label for="credit_name" class="form-label fw-semibold">
+                                            <i class="fas fa-user me-2"></i>Credit Taker Name
+                                        </label>
+                                        <input type="text" name="credit_name" id="credit_name" class="form-control" placeholder="Enter customer name for credit" autocomplete="off" />
+                                        <div class="form-text">Required when payment method is Credit</div>
+                                    </div>
+
+                    <!-- Cash Payment Amount -->
+                    <div class="cash-only mb-4">
+                        <label for="{{ form.paid_amount.id }}" class="form-label fw-semibold">
+                            Amount Received
+                        </label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">Rs</span>
+                            {{ form.paid_amount(class="form-control", placeholder="0.00") }}
+                        </div>
+                        <div class="mt-2 d-flex justify-content-between">
+                            <span class="text-muted">Change Due:</span>
+                            <span class="fw-bold fs-5" id="change-due">Rs 0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Order Summary -->
+                    <div class="card bg-light mb-4">
+                        <div class="card-body">
+                            <h6 class="card-title">Order Summary</h6>
+                            <div class="row">
+                                <div class="col">Subtotal:</div>
+                                <div class="col-auto fw-bold">Rs <span id="subtotal">0.00</span></div>
+                            </div>
+                            <div class="row">
+                                <div class="col">Tax:</div>
+                                <div class="col-auto fw-bold">Rs <span id="tax">0.00</span></div>
+                            </div>
+                            <hr>
+                            <div class="row">
+                                <div class="col"><h6>Total:</h6></div>
+                                <div class="col-auto"><h5 class="text-success">Rs <span id="total">0.00</span></h5></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Submit Button -->
+                    <div class="d-grid gap-2">
+                        {{ form.submit(class="btn btn-success btn-lg", id="submit-btn", disabled=True) }}
+                        <a href="{{ url_for('sales.cart') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-shopping-cart me-2"></i>Use Full Cart Instead
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    <!-- Recently Sold Items removed for simplicity -->
+    </div>
+
+    <!-- Sidebar removed for streamlined Quick Sell -->
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Find the sku input (WTForms rendered)
+    const skuInput = document.querySelector('[name="sku"]') || document.querySelector('[id$="-sku"]');
+    const qtyInput = document.querySelector('[name="qty"]') || document.querySelector('[id$="-qty"]');
+    const submitBtn = document.getElementById('submit-btn');
+
+    // single selected item state
+    let selectedItemData = null;
+
+    // expose selectItem for global typeahead to call
+    window.selectItem = function(item) {
+        // hide typeahead results if visible
+        const results = document.querySelector('.typeahead-results');
+        if (results) results.style.display = 'none';
+
+        selectedItemData = {
+            sku: item.sku,
+            name: item.name,
+            price: parseFloat(item.sale_price || 0),
+            stock: item.stock_qty || 0,
+            supplier: item.supplier || ''
+        };
+
+        // populate selected item UI
+        document.getElementById('selected-item').style.display = 'block';
+        document.getElementById('item-name').textContent = selectedItemData.name;
+        document.getElementById('item-sku').textContent = 'SKU: ' + selectedItemData.sku;
+        document.getElementById('item-supplier').textContent = 'Supplier: ' + (selectedItemData.supplier || 'N/A');
+        document.getElementById('item-price').textContent = 'Rs ' + selectedItemData.price.toFixed(2);
+        document.getElementById('item-stock').textContent = selectedItemData.stock;
+
+        // set hidden sku value if form field exists
+        if (skuInput) skuInput.value = selectedItemData.sku;
+        // enable submit
+        if (submitBtn) submitBtn.disabled = false;
+        // set default qty to 1 and bounds
+        if (qtyInput) {
+            qtyInput.value = 1;
+            qtyInput.min = 1;
+            qtyInput.max = selectedItemData.stock || 9999;
+        }
+
+        // compute totals for single item
+        computeTotalsFromSelected();
+    };
+
+    // quantity adjusters
+    window.adjustQuantity = function(delta) {
+        if (!qtyInput) return;
+        const min = parseInt(qtyInput.getAttribute('min') || '1', 10);
+        const max = parseInt(qtyInput.getAttribute('max') || '9999', 10);
+        let val = parseInt(qtyInput.value || '0', 10) + delta;
+        if (isNaN(val)) val = min;
+        val = Math.max(min, Math.min(max, val));
+        qtyInput.value = val;
+    // recompute totals after programmatic change
+    try { computeTotalsFromSelected(); } catch (err) { /* ignore */ }
+    // ensure submit is enabled when an item is selected
+    if (selectedItemData && submitBtn) submitBtn.disabled = false;
+    };
+
+    function computeTotalsFromSelected() {
+        if (!selectedItemData) return;
+        const qty = parseInt(qtyInput.value || '0', 10) || 0;
+        const subtotal = (selectedItemData.price || 0) * qty;
+        const tax = 0;
+        const total = subtotal + tax;
+        document.getElementById('subtotal').textContent = subtotal.toFixed(2);
+        document.getElementById('tax').textContent = tax.toFixed(2);
+        document.getElementById('total').textContent = total.toFixed(2);
+
+        // Prefill paid amount for cash-only fields
+        const paid = document.querySelector('[name="paid_amount"]');
+        if (paid && (paid.value === '' || parseFloat(paid.value) < total)) {
+            paid.value = total.toFixed(2);
+        }
+        // update change due
+        const changeEl = document.getElementById('change-due');
+        if (changeEl && paid) {
+            const change = Math.max(0, parseFloat(paid.value || 0) - total);
+            changeEl.textContent = 'Rs ' + change.toFixed(2);
+        }
+    }
+
+    // disable nonfunctional global keyboard shortcuts on this page
+    document.addEventListener('keydown', function(e) {
+        if (['F1','F2','F9'].includes(e.key)) {
+            e.stopPropagation();
+        }
+    }, true);
+
+    // Recompute totals when quantity or paid amount changes
+    if (qtyInput) {
+        qtyInput.addEventListener('change', computeTotalsFromSelected);
+        qtyInput.addEventListener('input', computeTotalsFromSelected);
+    }
+    const paidInput = document.querySelector('[name="paid_amount"]');
+    if (paidInput) {
+        paidInput.addEventListener('input', computeTotalsFromSelected);
+    }
+
+    // Credit name handling
+    const paymentSelect = document.getElementById('payment_method');
+    const creditGroup = document.getElementById('credit-name-group');
+    const creditNameInput = document.getElementById('credit_name');
+    function updateCreditVisibility() {
+        const val = paymentSelect ? paymentSelect.value.toLowerCase() : '';
+        if (val === 'credit' || val === 'on account' || val === 'onaccount') {
+            if (creditGroup) creditGroup.style.display = 'block';
+        } else {
+            if (creditGroup) creditGroup.style.display = 'none';
+            if (creditNameInput) creditNameInput.value = '';
+        }
+    }
+    if (paymentSelect) paymentSelect.addEventListener('change', updateCreditVisibility);
+    // initialize
+    updateCreditVisibility();
+
+    // Basic validation on submit: ensure sku and qty present
+    const quickSaleForm = document.getElementById('quickSaleForm');
+    if (quickSaleForm) {
+        quickSaleForm.addEventListener('submit', function(e) {
+            if (!selectedItemData && (!skuInput || !skuInput.value)) {
+                e.preventDefault();
+                alert('Please select an item.');
+                return false;
+            }
+            const qty = parseInt(qtyInput.value || '0', 10);
+            if (isNaN(qty) || qty < 1) {
+                e.preventDefault();
+                alert('Please enter a valid quantity.');
+                return false;
+            }
+
+            // attach selected item details to the form if needed
+            if (selectedItemData && skuInput) {
+                skuInput.value = selectedItemData.sku;
+            }
+            // enforce credit name when payment method is credit
+            if (paymentSelect) {
+                const v = paymentSelect.value.toLowerCase();
+                if ((v === 'credit' || v === 'on account' || v === 'onaccount') && (!creditNameInput || !creditNameInput.value.trim())) {
+                    e.preventDefault();
+                    alert('Please enter the name of the credit taker.');
+                    if (creditNameInput) creditNameInput.focus();
+                    return false;
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
