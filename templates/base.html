@@ -85,7 +85,7 @@
     <script>
         // Service Worker registration
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').catch(console.error);
+            navigator.serviceWorker.register("{{ url_for('static', filename='sw.js') }}")
         }
         
         // Global error handling

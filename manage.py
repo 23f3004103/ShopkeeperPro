@@ -17,7 +17,7 @@ def db_init():
     
     # Create owner user if not exists
     if not User.query.filter_by(username="owner").first():
-        pw = "Owner@123"
+        pw = "owner@123"
         user = User()
         user.username = "owner"
         user.role = "owner"

@@ -30,7 +30,7 @@ def start_app():
     """Start the application"""
     print("Starting ShopkeeperPro...")
     print("Access the application at: http://localhost:5000")
-    print("Default login: owner / Owner@123")
+    print("Default login: owner / owner@123")
     print("-" * 50)
     
     app.run(host="0.0.0.0", port=5000, debug=False)

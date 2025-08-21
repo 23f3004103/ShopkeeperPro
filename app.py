@@ -17,11 +17,11 @@ def init_db():
             user.role = "owner"
             user.email = "owner@shop.local"
             user.full_name = "Shop Owner"
-            user.password_hash = generate_password_hash("Owner@123")
+            user.password_hash = generate_password_hash("owner@123")
             user.is_active = True
             db.session.add(user)
             db.session.commit()
-            print("Owner user created: owner / Owner@123")
+            print("Owner user created: owner / owner@123")
         
         print("Database initialized successfully.")
 

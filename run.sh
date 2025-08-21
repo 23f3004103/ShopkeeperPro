@@ -22,7 +22,7 @@ echo "===================="
 echo "Starting Application"
 echo "===================="
 echo "Access the application at: http://localhost:5000"
-echo "Default login: owner / Owner@123"
+echo "Default login: owner / owner@123"
 echo "===================="
 
 # Start the application
