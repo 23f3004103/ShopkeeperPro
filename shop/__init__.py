@@ -150,4 +150,25 @@ def create_app(config_class=Config):
             get_user_theme=get_user_theme
         )
     
+    def init_db():
+        with app.app_context():
+            db.create_all()
+            from shop.models import User
+            from werkzeug.security import generate_password_hash
+            if not User.query.filter_by(username="owner").first():
+                user = User(
+                    username="owner",
+                    role="owner",
+                    email="owner@shop.local",
+                    full_name="Shop Owner",
+                    password_hash=generate_password_hash("owner@123"),
+                    is_active=True
+                )
+                db.session.add(user)
+                db.session.commit()
+                print("Owner user created: owner / owner@123")
+
+    # Initialize database on first run
+    if not os.path.exists("instance/shop.db"):
+        init_db()
     return app

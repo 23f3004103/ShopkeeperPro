@@ -1,6 +1,9 @@
+from zoneinfo import ZoneInfo
 from . import db, login_manager
 from flask_login import UserMixin
 from datetime import datetime, timezone, date
+from zoneinfo import ZoneInfo
+from config import TIMEZONE
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.orm import relationship
 from decimal import Decimal
@@ -9,7 +12,8 @@ import io
 import base64
 
 def utcnow():
-    return datetime.now(timezone.utc)
+    # return datetime.now(timezone.utc)
+    return datetime.now(ZoneInfo(TIMEZONE))
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
